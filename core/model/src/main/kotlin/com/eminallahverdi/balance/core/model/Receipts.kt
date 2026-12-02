@@ -121,6 +121,15 @@ private val SPLIT_NUMBER = Regex("""(?<!\S)([\dlIL|]{1,4}[.,])\s(\d{2})(?!\S)"""
 private const val MOST_PIECES = 99
 private val TOTAL_WORDS = listOf("cemi", "yekun", "umumi", "total", "итого", "odenilecek", "odenis")
 
+/** A row about tax is never the total, though e-kassa's own picture says "Total tax = 40.53" right under the total. */
+private val TAX_WORDS = listOf("tax", "vat", "edv", "vergi", "ндс")
+
+/** How it was paid: the amount paid is the total when the total's own row came out without its number. */
+private val PAID_WORDS = setOf("cashless", "nagdsiz", "nagd", "cash", "kart", "card")
+
+/** A row that's only an amount, as a bold total read apart from its word can be. */
+private val AMOUNT_ONLY = Regex("""^[\s₼]*\d{1,6}(?:[.,]\d{1,3})?\s*(?:azn|₼)?\s*$""", RegexOption.IGNORE_CASE)
+
 /** Rows about tax, payment and change, by their first word, so Kartof stays an item while Kart goes. */
 private val SKIP_WORDS = setOf("edv", "ндс", "vat", "nagd", "nagdsiz", "kart", "qaliq", "qaytarilan", "bonus", "endirim", "cashback", "kassir", "kassa")
 
@@ -142,6 +151,8 @@ fun parseReceiptText(rows: List<String>): ParsedReceipt {
     var store: String? = null
     var shop: String? = null
     var inItems = true
+    var totalAwaited = false
+    var paid: Money? = null
     for (raw in rows) {
         val row = raw.trim()
         if (row.isEmpty()) continue
@@ -151,9 +162,23 @@ fun parseReceiptText(rows: List<String>): ParsedReceipt {
         if (shop == null) OBJECT_NAME.find(row)?.let { shop = prettyMerchant(it.groupValues[1]) }
         if (store == null && STORE_MARKERS.any { folded.contains(it) } && !folded.contains("voen")) store = cleanStore(row)
         val firstWord = folded.split(Regex("""[^\p{L}]+""")).firstOrNull { it.isNotEmpty() }
-        if (TOTAL_WORDS.any { firstWord == it || folded.contains(" $it") } && NUMBER.find(row) != null) {
-            if (total == null) total = NUMBER.findAll(row).lastOrNull()?.value?.toMoney()
+        val aboutTax = TAX_WORDS.any { folded.contains(it) }
+        if (firstWord in PAID_WORDS) NUMBER.findAll(row).lastOrNull()?.value?.toMoney()?.let { amount -> if (paid == null || amount > paid!!) paid = amount }
+        val hasNumber = NUMBER.find(row) != null
+        // Without a number, only a row that starts with the word: a column heading like "Ad Say Qiymət Cəmi" isn't one.
+        if (!aboutTax && (if (hasNumber) TOTAL_WORDS.any { firstWord == it || folded.contains(" $it") } else firstWord in TOTAL_WORDS)) {
+            if (hasNumber) {
+                if (total == null) total = NUMBER.findAll(row).lastOrNull()?.value?.toMoney()
+            } else {
+                // Its amount, in bold or further right, can come out as a row of its own.
+                totalAwaited = total == null
+            }
             inItems = false
+            continue
+        }
+        if (totalAwaited && AMOUNT_ONLY.matches(row)) {
+            total = NUMBER.find(row)?.value?.toMoney()
+            totalAwaited = false
             continue
         }
         if (!inItems || firstWord in SKIP_WORDS) continue
@@ -166,7 +191,7 @@ fun parseReceiptText(rows: List<String>): ParsedReceipt {
             pendingName = row
         }
     }
-    return ParsedReceipt(shop ?: store, date, total, fiscalId, items)
+    return ParsedReceipt(shop ?: store, date, total ?: paid?.takeIf { it.minor > 0 }, fiscalId, items)
 }
 
 /**
@@ -211,7 +236,7 @@ private fun itemIn(row: String, nameAbove: String?): ReceiptItem? {
             val sum = window[take - 1].value.toDecimal()
             if (price.signum() <= 0) continue
             val quantity = if (take == 3) window[0].value.toDecimal() else sum.divide(price, 0, RoundingMode.HALF_UP)
-            if (quantity.signum() <= 0 || quantity.multiply(price).subtract(sum).abs() > TOLERANCE) continue
+            if (quantity.signum() <= 0 || quantity.multiply(price).subtract(sum).abs() > toleranceFor(quantity)) continue
             // A worked-out count needs prices written as money, so numbers in a header, like 104 and 1248, don't make an item.
             if (take == 2 && quantity > BigDecimal.ONE && (quantity > BigDecimal(MOST_PIECES) || window.any { !it.value.contains('.') && !it.value.contains(',') })) continue
             val before = row.substring(0, window.first().range.first).trim().trimEnd('x', 'X', '*', '×', '=').trim().replace(TRAILING_UNIT, "").trimEnd(',')
@@ -235,6 +260,16 @@ private fun itemIn(row: String, nameAbove: String?): ReceiptItem? {
 private val TRAILING_UNIT = Regex("""(?iu)\s+(?:\(?\s*(?:pcs?|шт)\s*\)?|\S?d[əoea]d|ad|əd)\.?\)?(?:\s+[\d.,lIL|]+)?$""")
 
 private val TOLERANCE = BigDecimal("0.011")
+
+/** Half a qəpik for each unit, which a till's rounded price per kilo can be off by. */
+private val PER_UNIT = BigDecimal("0.005")
+
+/**
+ * How far quantity times price can be from the total. A weighed item's price per kilo is shown rounded, so 1.444 kg at
+ * 1.68 can rightly come to 2.44, not 2.43; the more it weighs, the further. A count of pieces is held to a qəpik.
+ */
+private fun toleranceFor(quantity: BigDecimal): BigDecimal =
+    if (quantity.stripTrailingZeros().scale() > 0) TOLERANCE.add(quantity.multiply(PER_UNIT)) else TOLERANCE
 
 private fun String.toDecimal(): BigDecimal = BigDecimal(replace(',', '.'))
 private fun String.toMoney(): Money = toDecimal().toMoney()

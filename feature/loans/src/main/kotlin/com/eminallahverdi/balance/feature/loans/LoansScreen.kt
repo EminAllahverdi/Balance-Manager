@@ -49,6 +49,7 @@ import com.eminallahverdi.balance.core.model.DebtBalance
 import com.eminallahverdi.balance.core.model.DebtDirection
 import com.eminallahverdi.balance.core.model.Money
 import com.eminallahverdi.balance.core.model.RecurringPayment
+import com.eminallahverdi.balance.core.model.lastLoanPayment
 import com.eminallahverdi.balance.core.model.caseKey
 import com.eminallahverdi.balance.core.model.interestLeft
 
@@ -133,7 +134,7 @@ private fun Summary(state: LoansUiState) {
 private fun LoanCard(loan: RecurringPayment, state: LoansUiState, onClick: () -> Unit) {
     val c = BtTheme.colors
     val terms = loan.loan ?: return
-    val last = terms.lastPayment
+    val last = loan.lastLoanPayment.takeIf { it != loan.amount }
     val subtitle = when {
         loan.isFinished -> stringResource(R.string.loans_paid_off)
         last != null -> stringResource(R.string.loans_last_payment, MoneyFormat.format(last))

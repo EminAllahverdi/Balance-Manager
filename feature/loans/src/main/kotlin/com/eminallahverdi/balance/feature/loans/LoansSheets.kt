@@ -131,7 +131,8 @@ internal fun LoanEditorSheet(draft: LoanDraft, state: LoansUiState, vm: LoansVie
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EditorField(stringResource(R.string.loans_last_payment_if_different), Modifier.weight(1f)) {
-                BtTextField(draft.lastAmountText, "${MoneyFormat.SYMBOL}0.00", { vm.updateLoan { copy(lastAmountText = it) } }, keyboardOptions = AmountKeyboard)
+                // Empty, it shows what the borrowed amount and rate work out to, which is what the loan uses.
+                BtTextField(draft.lastAmountText, draft.impliedLast?.let(MoneyFormat::format) ?: "${MoneyFormat.SYMBOL}0.00", { vm.updateLoan { copy(lastAmountText = it) } }, keyboardOptions = AmountKeyboard)
             }
             EditorField(stringResource(R.string.loans_commission), Modifier.weight(1f)) {
                 BtTextField(draft.commissionText, stringResource(R.string.loans_optional), { vm.updateLoan { copy(commissionText = it) } }, keyboardOptions = AmountKeyboard)

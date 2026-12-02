@@ -50,14 +50,14 @@ data class RecurringPayment(
     fun isDue(today: LocalDate): Boolean = !isFinished && !nextDate.isAfter(today)
 
     /** What the next payment comes to: the usual amount, or a loan's different last one. */
-    val amountDue: Money get() = loan?.lastPayment?.takeIf { loan.paymentsLeft == 1 } ?: amount
+    val amountDue: Money get() = if (loan?.paymentsLeft == 1) lastLoanPayment else amount
 
     /** All that's left to pay on a loan. */
     val stillToPay: Money
         get() {
             val left = loan?.paymentsLeft ?: return Money.ZERO
             if (left == 0) return Money.ZERO
-            return Money(amount.minor * (left - 1) + (loan.lastPayment ?: amount).minor)
+            return Money(amount.minor * (left - 1) + lastLoanPayment.minor)
         }
 
     /** The same payment, one period on. */

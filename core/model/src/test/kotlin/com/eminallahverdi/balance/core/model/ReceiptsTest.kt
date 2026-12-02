@@ -28,6 +28,35 @@ class ReceiptsTest {
         Fiskal ID: 7MbR5E7xNh2Y
     """.trimIndent().lines()
 
+    @Test fun `the total tax under e-kassa's total is never taken for it`() {
+        val rows = listOf("Süd 1L 1.000 2.29 2.29", "Kartof KG 3.654 1.45 5.30", "Total 7.59", "*VAT 18% = 1.16 7.59", "*Total tax = 1.16", "Cashless: 7.59")
+        assertThat(parseReceiptText(rows).total).isEqualTo(Money(759))
+    }
+
+    @Test fun `a bold total read apart from its word is still the total`() {
+        val rows = listOf("Süd 1L 1.000 2.29 2.29", "Kartof KG 3.654 1.45 5.30", "Total", "7.59", "*VAT 18% = 1.16 7.59", "*Total tax = 1.16")
+        assertThat(parseReceiptText(rows).total).isEqualTo(Money(759))
+    }
+
+    @Test fun `with the total's number lost, the amount paid stands in`() {
+        val rows = listOf("7.59", "Süd 1L 1.000 2.29 2.29", "Kartof KG 3.654 1.45 5.30", "Total", "*VAT 18% = 1.16 7.59", "*Total tax = 1.16", "Payment type", "Cashless: 7.59", "Cash: 0.00")
+        assertThat(parseReceiptText(rows).total).isEqualTo(Money(759))
+    }
+
+    @Test fun `the printed receipt's YEKUN MƏBLƏĞ beats its tax lines`() {
+        val rows = listOf("Süd 1L 1.000 2.29 2.29", "YEKUN MƏBLƏĞ 7.59", "*ƏDV %18 =1.16 AZN 6.43", "Toplam vergi = 1.16", "Nağdsız 7.59")
+        assertThat(parseReceiptText(rows).total).isEqualTo(Money(759))
+    }
+
+    @Test fun `a weighed item whose price per kilo was rounded still counts`() {
+        val receipt = parseReceiptText(listOf("ALMA KG 1.444 1.68 2.44", "Total 2.44"))
+        assertThat(receipt.items.map { it.total }).containsExactly(Money(244))
+    }
+
+    @Test fun `pieces are still held to a qəpik`() {
+        assertThat(parseReceiptText(listOf("Su 2.000 0.60 1.25", "Total 1.25")).items).isEmpty()
+    }
+
     @Test fun `every item is read with its quantity, price and total`() {
         val receipt = parseReceiptText(columns)
         assertThat(receipt.items.map { it.name }).containsExactly("Süd Ailə 3.2% 1L", "Çörək ağ", "Pomidor kq", "Kartof", "Toyuq filesi 1kq", "Fairy 450ml").inOrder()

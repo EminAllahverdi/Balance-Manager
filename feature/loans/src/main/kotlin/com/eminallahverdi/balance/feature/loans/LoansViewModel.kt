@@ -26,6 +26,7 @@ import com.eminallahverdi.balance.core.model.RecurringPayment
 import com.eminallahverdi.balance.core.model.TransactionDetails
 import com.eminallahverdi.balance.core.model.TransactionKind
 import com.eminallahverdi.balance.core.model.annuityPayment
+import com.eminallahverdi.balance.core.model.impliedLastPayment
 import com.eminallahverdi.balance.core.model.caseKey
 import com.eminallahverdi.balance.core.model.evenShare
 import com.eminallahverdi.balance.core.model.formatRate
@@ -99,6 +100,14 @@ data class LoanDraft(
             val principal = principal ?: return null
             val rate = rateBp ?: return null
             return annuityPayment(principal, rate, term ?: return null)?.takeIf { it != amount }
+        }
+
+    /** The last payment the borrowed amount, rate and term work out to, shown in its field while it's empty. */
+    val impliedLast: Money?
+        get() {
+            val principal = principal ?: return null
+            val monthly = amount ?: return null
+            return impliedLastPayment(principal, rateBp ?: return null, monthly, term ?: return null)?.takeIf { it != monthly }
         }
 
     val canSave: Boolean

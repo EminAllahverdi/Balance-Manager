@@ -40,6 +40,33 @@ fun annuityPayment(principal: Money, annualRateBp: Int, months: Int): Money? {
 }
 
 /**
+ * The last payment the contract works out to when it wasn't typed: what's left of [principal] after the other payments of
+ * [monthly], with its interest. ₼11,500 over 12 at 0% and ₼1,000 a month ends with ₼500. Null when it makes no sense, as
+ * when the monthly payment already pays it off sooner, or leaves far more for the end than a payment.
+ */
+fun impliedLastPayment(principal: Money, annualRateBp: Int, monthly: Money, term: Int): Money? {
+    if (term <= 1 || monthly.minor <= 0 || principal.minor <= 0) return null
+    val step = BigDecimal.ONE.add(monthlyRate(annualRateBp))
+    var owed = BigDecimal(principal.minor)
+    repeat(term - 1) { owed = owed.multiply(step, MC).subtract(BigDecimal(monthly.minor)) }
+    val last = owed.multiply(step, MC).toMoney()
+    return last.takeIf { it.minor > 0 && it.minor <= monthly.minor + MAX_LAST_OVER_MINOR }
+}
+
+/** How far a worked-out last payment can be above the others, for the qəpiks a bank's rounding leaves. */
+private const val MAX_LAST_OVER_MINOR = 100L
+
+/** A loan's last payment: as typed, or as its contract works it out, or the same as the others. */
+val RecurringPayment.lastLoanPayment: Money
+    get() {
+        val terms = loan ?: return amount
+        terms.lastPayment?.let { return it }
+        val principal = terms.principal ?: return amount
+        val rate = terms.annualRateBp ?: return amount
+        return impliedLastPayment(principal, rate, amount, terms.term) ?: amount
+    }
+
+/**
  * What's still owed of what was borrowed: each payment left, less the interest it carries. Interest is charged on what's
  * owed, so this is the payments discounted back by the monthly rate. Null without a rate.
  */
@@ -51,7 +78,7 @@ val RecurringPayment.principalLeft: Money?
         if (left <= 0) return Money.ZERO
         if (rate == 0) return stillToPay
         val step = BigDecimal.ONE.add(monthlyRate(rate))
-        val last = BigDecimal((terms.lastPayment ?: amount).minor).divide(step.pow(left, MC), MC)
+        val last = BigDecimal(lastLoanPayment.minor).divide(step.pow(left, MC), MC)
         val regular = (1 until left).fold(BigDecimal.ZERO) { sum, k -> sum.add(BigDecimal(amount.minor).divide(step.pow(k, MC), MC)) }
         return regular.add(last).toMoney()
     }
@@ -65,6 +92,6 @@ val RecurringPayment.totalCost: Money?
         val terms = loan ?: return null
         val principal = terms.principal ?: return null
         if (terms.term == 0) return null
-        val paid = Money(amount.minor * (terms.term - 1) + (terms.lastPayment ?: amount).minor)
+        val paid = Money(amount.minor * (terms.term - 1) + lastLoanPayment.minor)
         return paid - principal + (terms.commission ?: Money.ZERO)
     }

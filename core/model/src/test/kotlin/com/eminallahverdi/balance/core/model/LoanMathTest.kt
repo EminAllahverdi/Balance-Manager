@@ -26,9 +26,11 @@ class LoanMathTest {
 
     @Test fun `what's left splits into what was borrowed and interest`() {
         val fresh = loan(888_49, made = 0, left = 12)
-        assertThat(fresh.principalLeft).isEqualTo(Money(10_000_02))
-        assertThat(fresh.interestLeft).isEqualTo(Money(661_86))
-        assertThat(fresh.stillToPay).isEqualTo(Money(10_661_88))
+        // The last payment is worked out from what was borrowed, so the bank's rounding comes back on it and what's
+        // borrowed is exactly what was lent.
+        assertThat(fresh.principalLeft).isEqualTo(Money(10_000_00))
+        assertThat(fresh.interestLeft).isEqualTo(Money(661_85))
+        assertThat(fresh.stillToPay).isEqualTo(Money(10_661_85))
     }
 
     @Test fun `less of each payment is interest as the loan runs`() {
@@ -48,7 +50,7 @@ class LoanMathTest {
     }
 
     @Test fun `the whole loan costs its interest and commission`() {
-        assertThat(loan(888_49, made = 3, left = 9, commission = 100_00).totalCost).isEqualTo(Money(761_88))
+        assertThat(loan(888_49, made = 3, left = 9, commission = 100_00).totalCost).isEqualTo(Money(761_85))
         assertThat(loan(888_49, made = 3, left = 9, principal = null).totalCost).isNull()
     }
 
@@ -67,5 +69,45 @@ class LoanMathTest {
         assertThat(monthlyFor(Money(5_500_00), 5)).isEqualTo(Money(1_100_00))
         assertThat(monthlyFor(Money(1_000_00), 3)).isEqualTo(Money(333_34))
         assertThat(monthlyFor(Money(1_000_00), 0)).isNull()
+    }
+
+    private fun phone(made: Int, left: Int, last: Money? = null, principal: Money? = Money(1_150_000), rate: Int? = 0) = RecurringPayment(
+        id = 1, name = "Phone", amount = Money(100_000), accountId = 1, categoryId = 1, personId = null,
+        frequency = RecurringFrequency.MONTHLY, nextDate = java.time.LocalDate.of(2026, 12, 10),
+        loan = LoanTerms(paymentsMade = made, paymentsLeft = left, lastPayment = last, principal = principal, annualRateBp = rate),
+    )
+
+    @Test fun `11,500 over 12 at 0% and 1,000 a month ends with 500`() {
+        assertThat(impliedLastPayment(Money(1_150_000), 0, Money(100_000), 12)).isEqualTo(Money(50_000))
+        assertThat(phone(3, 9).lastLoanPayment).isEqualTo(Money(50_000))
+    }
+
+    @Test fun `what's still to pay counts the smaller last payment`() {
+        assertThat(phone(3, 9).stillToPay).isEqualTo(Money(850_000))
+        assertThat(phone(0, 12).stillToPay).isEqualTo(Money(1_150_000))
+    }
+
+    @Test fun `the last payment due is the smaller one`() {
+        assertThat(phone(11, 1).amountDue).isEqualTo(Money(50_000))
+        assertThat(phone(10, 2).amountDue).isEqualTo(Money(100_000))
+    }
+
+    @Test fun `a typed last payment wins`() {
+        assertThat(phone(3, 9, last = Money(70_000)).lastLoanPayment).isEqualTo(Money(70_000))
+    }
+
+    @Test fun `without the borrowed amount or rate it stays the same as the others`() {
+        assertThat(phone(3, 9, principal = null).lastLoanPayment).isEqualTo(Money(100_000))
+        assertThat(phone(3, 9, rate = null).lastLoanPayment).isEqualTo(Money(100_000))
+    }
+
+    @Test fun `a bank's own annuity ends within qəpiks of the others`() {
+        val monthly = annuityPayment(Money(1_000_000), 1850, 24)!!
+        val last = impliedLastPayment(Money(1_000_000), 1850, monthly, 24)!!
+        assertThat(kotlin.math.abs(last.minor - monthly.minor)).isAtMost(50)
+    }
+
+    @Test fun `a monthly payment that pays it off sooner gives no last payment`() {
+        assertThat(impliedLastPayment(Money(1_000_000), 0, Money(200_000), 12)).isNull()
     }
 }

@@ -88,6 +88,13 @@ internal fun groceriesCategory(categories: List<Category>): Category? {
 
 private const val MONTHS_COMPARED = 12L
 
+/** The width a narrow receipt picture is enlarged to before it's read: e-kassa's is 350 pixels, too small to read well. */
+private const val READ_WIDTH = 1050
+
+/** How tall a strip is read at once, and how much strips overlap so a line cut by one is whole in the next. */
+private const val STRIP_HEIGHT = 1600
+private const val STRIP_OVERLAP = 120
+
 @HiltViewModel
 class GroceriesViewModel @Inject constructor(
     private val receipts: ReceiptRepository,
@@ -185,13 +192,41 @@ class GroceriesViewModel @Inject constructor(
     private suspend fun read(bitmap: Bitmap?, fiscalId: String?): ScanState {
         if (bitmap == null) return ScanState.Problem(uiText(R.string.receipts_picture_not_opened), fiscalId)
         scan.value = ScanState.Working(uiText(R.string.receipts_reading_receipt))
-        val pieces = runCatching { recognise(bitmap) }.getOrElse { return ScanState.Problem(uiText(R.string.receipts_couldnt_read_phone), fiscalId) }
-        val parsed = parseReceiptText(rowsFrom(pieces))
+        val pieces = runCatching { readPieces(bitmap) }.getOrElse { return ScanState.Problem(uiText(R.string.receipts_couldnt_read_phone), fiscalId) }
+        val rows = rowsFrom(pieces)
+        val parsed = parseReceiptText(rows)
         if (parsed.items.isEmpty()) return ScanState.Problem(uiText(R.string.receipts_no_items_read), fiscalId ?: parsed.fiscalId)
         return ScanState.Review(parsed, parsed.store.orEmpty(), fiscalId ?: parsed.fiscalId, bitmap)
     }
 
     /** Text recognition on the phone, line by line with where each line sits, so columns can be put back into rows. */
+    /**
+     * The text on a receipt, in pieces with where each sits. e-kassa's picture is narrow and very tall, and text
+     * recognition reads small type badly and shrinks a tall picture, so it's enlarged to a readable width and read in
+     * strips that overlap a little; a line in an overlap is kept from one strip only.
+     */
+    private suspend fun readPieces(bitmap: Bitmap): List<TextPiece> = withContext(Dispatchers.Default) {
+        val scale = if (bitmap.width < READ_WIDTH) READ_WIDTH.toFloat() / bitmap.width else 1f
+        val big = if (scale > 1f) Bitmap.createScaledBitmap(bitmap, READ_WIDTH, (bitmap.height * scale).toInt(), true) else bitmap
+        val pieces = mutableListOf<TextPiece>()
+        var top = 0
+        while (top < big.height) {
+            val height = minOf(STRIP_HEIGHT, big.height - top)
+            val strip = Bitmap.createBitmap(big, 0, top, big.width, height)
+            // Keep a line from the strip it's most inside: the overlap's first half belongs to the strip above.
+            val from = if (top == 0) 0 else top + STRIP_OVERLAP / 2
+            val until = if (top + height >= big.height) Int.MAX_VALUE else top + height - STRIP_OVERLAP / 2
+            recognise(strip).map { it.copy(top = it.top + top, bottom = it.bottom + top) }
+                .filter { (it.top + it.bottom) / 2 in from until until }
+                .let(pieces::addAll)
+            if (strip !== big) strip.recycle()
+            if (top + height >= big.height) break
+            top += height - STRIP_OVERLAP
+        }
+        if (big !== bitmap) big.recycle()
+        pieces
+    }
+
     private suspend fun recognise(bitmap: Bitmap): List<TextPiece> = suspendCancellableCoroutine { done ->
         val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         reader.process(InputImage.fromBitmap(bitmap, 0))
