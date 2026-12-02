@@ -101,6 +101,7 @@ import com.eminallahverdi.balance.core.designsystem.theme.tileGlyph
 import com.eminallahverdi.balance.core.model.Account
 import com.eminallahverdi.balance.core.model.Category
 import com.eminallahverdi.balance.core.model.DebtType
+import com.eminallahverdi.balance.core.model.RecurringPayment
 import com.eminallahverdi.balance.core.model.TransactionKind
 import com.eminallahverdi.balance.core.model.namesIn
 import java.time.Instant
@@ -332,7 +333,7 @@ private fun EntryStep(state: QuickAddUiState, vm: QuickAddViewModel, onOpenCalen
             }
             if (debt != null && debt.type.hasCategory) DebtKindLine(state, vm)
             AmountLine(state)
-            if (debt != null) DebtCaption(state)
+            if (debt != null) DebtCaption(state) else state.pickedLoan?.takeIf { state.editing == null }?.let { LoanCaption(it, state) }
             if (transfer) {
                 TransferAccounts(state, vm)
             } else if (debt != null) {
@@ -349,7 +350,8 @@ private fun EntryStep(state: QuickAddUiState, vm: QuickAddViewModel, onOpenCalen
                 }
             } else {
                 if (state.subCategories.isNotEmpty()) SubCategories(state, vm)
-                Merchants(state, vm)
+                // Where a category holds loans, they take the shops' place: a payment names the loan it pays.
+                if (state.loansHere.isNotEmpty()) LoanChips(state, vm) else Merchants(state, vm)
                 ForWhom(state, vm)
             }
             DateAndNote(state, vm, onOpenCalendar)
@@ -462,6 +464,31 @@ private fun Merchants(state: QuickAddUiState, vm: QuickAddViewModel) {
             IconChip(Icons.Rounded.Edit, stringResource(R.string.quickadd_type_a_merchant), selected = state.typing == QuickAddText.MERCHANT) { vm.startTyping(QuickAddText.MERCHANT) }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LoanChips(state: QuickAddUiState, vm: QuickAddViewModel) {
+    val picked = state.pickedLoan?.id
+    Section(stringResource(R.string.quickadd_loan)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            state.loansHere.forEach { loan ->
+                BtChip(loan.name, loan.id == picked, { vm.pickLoan(loan) }, Modifier.widthIn(max = 200.dp), outlined = true)
+            }
+        }
+    }
+}
+
+/** What the payment does to the loan it names: which one it is, and what's left after it. */
+@Composable
+private fun LoanCaption(loan: RecurringPayment, state: QuickAddUiState) {
+    val (numbers, left) = loanPaymentFacts(loan, state.amount) ?: return
+    Text(
+        stringResource(R.string.quickadd_loan_payment, numbers.first, numbers.second, loan.name, MoneyFormat.format(left)),
+        style = BtTheme.type.caption,
+        color = BtTheme.colors.textSecondary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp),
+    )
 }
 
 @Composable

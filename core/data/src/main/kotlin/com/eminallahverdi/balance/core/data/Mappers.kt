@@ -122,6 +122,7 @@ internal fun PendingEntryEntity.toModel() = PendingEntry(
     status = PendingStatus.valueOf(status),
     title = title,
     cardEnding = cardEnding,
+    personId = personId,
 )
 
 internal fun PlannedPaymentEntity.toModel() = PlannedPayment(

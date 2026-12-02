@@ -73,6 +73,10 @@ data class ConfirmUiState(
     val skipped: PendingItem? = null,
     /** Whether swiping hasn't been shown yet: the top card slides a little, and a line says so until Got it. */
     val swipeHint: Boolean = false,
+    /** Everyone a payment can be for, for the sheet the person on a card opens. */
+    val people: List<Person> = emptyList(),
+    /** The payment whose person is being changed, while its sheet is open. */
+    val choosingFor: ConfirmRow? = null,
 ) {
     val waiting: Int get() = rows.count { it.isWaiting }
 }
@@ -87,14 +91,15 @@ class ConfirmViewModel @Inject constructor(
 
     private val asking = MutableStateFlow(false)
     private val skipped = MutableStateFlow<PendingItem?>(null)
+    private val choosing = MutableStateFlow<Long?>(null)
     private val startOfToday = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
 
     val state: StateFlow<ConfirmUiState> = combine(
         alerts.items(startOfToday),
         combine(catalog.categories, catalog.people, catalog.accounts) { c, p, a -> Triple(c, p, a) },
         combine(prefs.preferences, alerts.unread) { settings, unread -> settings to unread },
-        combine(asking, skipped, install.confirmSwipeShown) { a, s, shown -> Triple(a, s, shown) },
-    ) { items, (categories, people, accounts), (settings, unread), (askingNow, skippedNow, swipeShown) ->
+        combine(asking, skipped, install.confirmSwipeShown, choosing) { a, s, shown, ch -> Quad(a, s, shown, ch) },
+    ) { items, (categories, people, accounts), (settings, unread), (askingNow, skippedNow, swipeShown, choosingId) ->
         ConfirmUiState(
             loading = false,
             rows = items.map { item ->
@@ -115,7 +120,8 @@ class ConfirmViewModel @Inject constructor(
             unread = unread,
             skipped = skippedNow,
             swipeHint = !swipeShown && items.any { it.entry.status == PendingStatus.WAITING },
-        )
+            people = people.filterNot { it.isArchived },
+        ).let { s -> s.copy(choosingFor = s.rows.firstOrNull { it.item.entry.id == choosingId && it.isWaiting }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConfirmUiState())
 
     fun confirm(id: Long) { viewModelScope.launch { alerts.confirm(id) } }
@@ -138,6 +144,17 @@ class ConfirmViewModel @Inject constructor(
     /** The Undo has had its time. */
     fun forgetSkipped() { skipped.value = null }
 
+    /** The person on a card, tapped: who it's for can change without opening it. */
+    fun choosePerson(row: ConfirmRow) { choosing.value = row.item.entry.id }
+
+    fun pickPerson(personId: Long) {
+        val id = choosing.value ?: return
+        choosing.value = null
+        viewModelScope.launch { alerts.setPerson(id, personId) }
+    }
+
+    fun closePersons() { choosing.value = null }
+
     /** Got it: swiping has been seen, so the hint doesn't come back. */
     fun dismissSwipeHint() { viewModelScope.launch { install.setConfirmSwipeShown() } }
 
@@ -153,3 +170,5 @@ class ConfirmViewModel @Inject constructor(
 
     fun declineAutoConfirm() = asking.update { false }
 }
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

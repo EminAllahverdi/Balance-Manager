@@ -49,8 +49,11 @@ class RecurringRepository @Inject constructor(
         const val EARLY_WINDOW_DAYS = 10L
     }
 
-    private suspend fun isLogged(payment: RecurringPayment, today: LocalDate): Boolean =
-        transactions.observeDetails(DateRange(payment.firstLoggedDay, today)).first().any(payment::isLoggedBy)
+    /** A loan sharing its category with another counts only payments that name it, so one entry never moves both. */
+    private suspend fun isLogged(payment: RecurringPayment, today: LocalDate): Boolean {
+        val alone = payment.loan == null || payments.first().count { it.loan != null && !it.isFinished && it.categoryId == payment.categoryId } <= 1
+        return transactions.observeDetails(DateRange(payment.firstLoggedDay, today)).first().any { payment.isLoggedBy(it, alone) }
+    }
 
     suspend fun due(today: LocalDate = LocalDate.now()): List<RecurringPayment> =
         dao.dueBy(today.toEpochDay()).map { it.toModel() }.filter { it.isDue(today) }

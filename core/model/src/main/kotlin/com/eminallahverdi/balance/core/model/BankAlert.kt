@@ -22,6 +22,8 @@ data class PendingEntry(
     val title: String = "",
     /** The card's last four digits, which say which account this was when an account has them saved. */
     val cardEnding: String = "",
+    /** Who it's for, when the owner picked it on To confirm. It wins over the guess. */
+    val personId: Long? = null,
 )
 
 /**

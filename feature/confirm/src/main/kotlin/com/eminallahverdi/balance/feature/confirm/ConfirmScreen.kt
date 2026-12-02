@@ -75,6 +75,9 @@ import com.eminallahverdi.balance.core.designsystem.component.BtCard
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtIconButton
 import com.eminallahverdi.balance.core.designsystem.component.BtSwitch
+import com.eminallahverdi.balance.core.designsystem.component.TileWithPerson
+import com.eminallahverdi.balance.core.designsystem.component.ChoiceSheet
+import com.eminallahverdi.balance.core.designsystem.component.OptionRow
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.PersonDot
@@ -154,6 +157,19 @@ fun ConfirmRoute(onBack: () -> Unit, onEdit: (Long) -> Unit, onDebt: (Long) -> U
             state.swipeHint -> BottomNote(stringResource(R.string.confirm_swipe_hint), Icons.Rounded.SwipeLeft, stringResource(R.string.confirm_got_it), viewModel::dismissSwipeHint)
         }
     }
+    state.choosingFor?.let { row ->
+        val name = row.item.guess.merchantName.ifBlank { row.item.entry.merchant.ifBlank { row.item.entry.source } }
+        ChoiceSheet(stringResource(R.string.confirm_for_whom, name), onClose = viewModel::closePersons) { choose ->
+            state.people.forEach { person ->
+                OptionRow(
+                    text = person.name,
+                    selected = person.id == row.person?.id,
+                    onClick = { choose { viewModel.pickPerson(person.id) } },
+                    leading = { PersonDot(person.color, 10.dp) },
+                )
+            }
+        }
+    }
     if (state.askingAutoConfirm) {
         AlertDialog(
             onDismissRequest = viewModel::declineAutoConfirm,
@@ -201,11 +217,14 @@ private fun EntryCard(row: ConfirmRow, hideAmounts: Boolean, vm: ConfirmViewMode
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CategoryTile(tileCategory?.icon ?: if (row.isTransfer) "swap_horiz" else "notifications", tileCategory?.color ?: 0xFF8A94A3)
+                // Who it's for, on the tile's corner, so it's checked at a glance; tapping it changes who without opening Edit.
+                val person = row.person.takeIf { row.category != null && !row.isTransfer }
+                TileWithPerson(person, onClick = { vm.choosePerson(row) }.takeIf { person != null && row.isWaiting }, onClickLabel = stringResource(R.string.confirm_change_who)) {
+                    CategoryTile(tileCategory?.icon ?: if (row.isTransfer) "swap_horiz" else "notifications", tileCategory?.color ?: 0xFF8A94A3)
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(row.title.text(), style = BtTheme.type.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        row.person?.takeIf { row.category != null }?.let { PersonDot(it.color, 7.dp) }
                         Text(row.caption.map { it.text() }.joinToString(" · "), style = BtTheme.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // Why it was guessed so, to judge a suggestion at a glance.

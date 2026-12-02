@@ -165,6 +165,8 @@ data class PendingEntryEntity(
     /** "WAITING", "ADDED" or "SKIPPED". */
     val status: String,
     @ColumnInfo(name = "card_ending", defaultValue = "") val cardEnding: String = "",
+    /** Who it's for, when the owner changed it on To confirm; otherwise the guess decides. */
+    @ColumnInfo(name = "person_id") val personId: Long? = null,
 )
 
 /** The merchant a bank's wording was confirmed as, so BRAVO SUPERMARKET comes back as Bravo. [raw] is lowercase. */

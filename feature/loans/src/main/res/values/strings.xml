@@ -51,7 +51,7 @@
     <string name="loans_commission">Commission</string>
     <string name="loans_category">Category</string>
     <string name="loans_sub_category">Sub-category</string>
-    <string name="loans_category_counts">Any expense here counts as one of its payments, whatever the amount, so give the loan a sub-category of its own.</string>
+    <string name="loans_category_counts">A payment counts when it names this loan, which picking it in + does. While it\'s the only loan here, anything spent here counts too, whatever the amount.</string>
     <string name="loans_payments_from">Payments from</string>
     <string name="loans_loan_moves_no_money">Adding a loan moves no money. Each payment comes out of this account when you log it.</string>
     <string name="loans_next_payment">Next payment</string>
@@ -124,4 +124,19 @@
         <item quantity="one">Changes it on the debt with %2$s, and in the notes of what was paid back.</item>
         <item quantity="other">Changes it on all %1$d debts with %2$s, and in the notes of what was paid back.</item>
     </plurals>
+    <string name="loans_payments">Payments</string>
+    <string name="loans_settings">Settings</string>
+    <string name="loans_next">Next</string>
+    <string name="loans_to_come">To come · %1$d</string>
+    <string name="loans_paid_n">Paid · %1$d</string>
+    <string name="loans_left_to_pay_title">Left to pay</string>
+    <string name="loans_borrowed_title">Borrowed</string>
+    <string name="loans_paid_of">%1$d of %2$d paid</string>
+    <string name="loans_rate_a_year">%1$s%% a year</string>
+    <string name="loans_from_account">from %1$s</string>
+    <string name="loans_paid_on_from">Paid %1$s · %2$s</string>
+    <string name="loans_paid_before">Paid before it was added</string>
+    <string name="loans_payment_last">Payment %1$d, the last</string>
+    <string name="loans_payment_n_of">Payment %1$d of %2$d</string>
+    <string name="loans_remove_loan">Remove loan</string>
 </resources>

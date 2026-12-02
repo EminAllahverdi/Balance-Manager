@@ -43,6 +43,7 @@ import com.eminallahverdi.balance.core.data.PendingItem
 import com.eminallahverdi.balance.core.designsystem.component.BtCard
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
+import com.eminallahverdi.balance.core.designsystem.component.TileWithPerson
 import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.text
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
@@ -198,7 +199,10 @@ private fun WaitingRow(item: PendingItem, state: QuickAddUiState, vm: QuickAddVi
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (category != null) CategoryTile(category.icon, category.color) else CategoryTile("account_balance", BANK_TILE)
+        // Who it's for, on the tile's corner, as on To confirm.
+        TileWithPerson(state.people.firstOrNull { it.id == guess.personId }.takeIf { category != null }) {
+            if (category != null) CategoryTile(category.icon, category.color) else CategoryTile("account_balance", BANK_TILE)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(guess.merchantName.ifBlank { item.entry.merchant.ifBlank { item.entry.source } }, style = BtTheme.type.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(caption, style = BtTheme.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)

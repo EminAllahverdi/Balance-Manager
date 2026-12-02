@@ -32,4 +32,6 @@
     <string name="confirm_got_it">Got it</string>
     <string name="confirm_skipped">Skipped %1$s · %2$s</string>
     <string name="confirm_undo">Undo</string>
+    <string name="confirm_for_whom">For whom · %1$s</string>
+    <string name="confirm_change_who">Change who it\'s for</string>
 </resources>

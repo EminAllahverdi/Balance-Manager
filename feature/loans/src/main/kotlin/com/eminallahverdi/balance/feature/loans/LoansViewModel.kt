@@ -38,6 +38,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import com.eminallahverdi.balance.core.model.LoanSchedule
+import com.eminallahverdi.balance.core.model.loanSchedule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -327,7 +333,13 @@ data class LoansUiState(
     val hideAmounts: Boolean = false,
     val today: LocalDate = LocalDate.now(),
     val sheet: LoansSheet? = null,
+    /** The loan whose own page is open, and which tab. */
+    val page: LoanPage? = null,
+    /** That loan's payments, worked out from its entries. */
+    val schedule: LoanSchedule? = null,
 ) {
+    val pageLoan: RecurringPayment? get() = page?.let { p -> loans.firstOrNull { it.id == p.loanId } }
+
     /** Payments that fall this month, plus any still waiting from before it. */
     val dueThisMonth: Money
         get() = loans.filter { !it.isFinished && !it.nextDate.isAfter(YearMonth.from(today).atEndOfMonth()) }.map { it.amountDue }.sum()
@@ -369,13 +381,24 @@ class LoansViewModel @Inject constructor(
 
     private val sheet = MutableStateFlow<LoansSheet?>(null)
     private val month = transactions.observeDetails(DateRange.month(YearMonth.now()))
+    private val page = MutableStateFlow<LoanPage?>(null)
+
+    /** The open loan's payments, from the entries since its first one was due. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val schedule = combine(page, recurring.payments) { p, payments -> p?.let { open -> payments.firstOrNull { it.id == open.loanId } } to payments }
+        .flatMapLatest { (loan, payments) ->
+            val terms = loan?.loan ?: return@flatMapLatest flowOf(null)
+            val start = loan.nextDate.minusMonths(terms.paymentsMade.toLong()).minusDays(LOAN_EARLY_DAYS)
+            val alone = payments.count { it.loan != null && !it.isFinished && it.categoryId == loan.categoryId } <= 1
+            transactions.observeDetails(DateRange(start, LocalDate.now())).map { entries -> loanSchedule(loan, entries, alone) }
+        }
 
     val state: StateFlow<LoansUiState> = combine(
         combine(recurring.payments, debtRepository.debts, month) { payments, debts, entries -> Triple(payments, debts, entries) },
         combine(catalog.accounts, catalog.categories, catalog.people) { accounts, categories, people -> Triple(accounts, categories, people) },
         prefs.preferences,
-        sheet,
-    ) { (payments, debts, entries), (accounts, categories, people), preferences, open ->
+        combine(sheet, page, schedule) { s, p, sch -> Triple(s, p, sch) },
+    ) { (payments, debts, entries), (accounts, categories, people), preferences, (open, openPage, loanSchedule) ->
         LoansUiState(
             loading = false,
             loans = payments.filter { it.loan != null },
@@ -388,8 +411,30 @@ class LoansViewModel @Inject constructor(
             hideAmounts = preferences.hideAmountsInApp,
             today = LocalDate.now(),
             sheet = open,
+            page = openPage,
+            schedule = loanSchedule,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoansUiState())
+
+    /** A loan tapped: its own page, on its payments. */
+    fun openLoan(loan: RecurringPayment) = page.update { LoanPage(loan.id) }
+
+    fun closeLoan() {
+        page.update { null }
+        sheet.update { null }
+    }
+
+    fun showPayments() {
+        page.update { it?.copy(settings = false) }
+        sheet.update { null }
+    }
+
+    /** The page's Settings: the loan editor, in the page rather than a sheet. */
+    fun showSettings() {
+        val loan = state.value.pageLoan ?: return
+        page.update { it?.copy(settings = true) }
+        sheet.update { LoansSheet.Loan(loan.toLoanDraft(state.value.categories)) }
+    }
 
     fun openNew() = sheet.update { LoansSheet.New }
     fun closeSheet() = sheet.update { null }
@@ -409,6 +454,7 @@ class LoansViewModel @Inject constructor(
     fun saveLoan() {
         val payment = (sheet.value as? LoansSheet.Loan)?.draft?.toPayment() ?: return
         sheet.update { null }
+        page.update { it?.copy(settings = false) }
         viewModelScope.launch {
             recurring.save(payment)
             recurring.settleLogged()
@@ -419,6 +465,7 @@ class LoansViewModel @Inject constructor(
     fun removeLoan() {
         val id = (sheet.value as? LoansSheet.Loan)?.draft?.id ?: return
         sheet.update { null }
+        page.update { null }
         viewModelScope.launch { recurring.remove(id) }
     }
 
@@ -506,3 +553,9 @@ class LoansViewModel @Inject constructor(
         viewModelScope.launch { debtRepository.rename(rename.from, rename.text) }
     }
 }
+
+/** A loan's own page, and whether it shows its Settings rather than its Payments. */
+data class LoanPage(val loanId: Long, val settings: Boolean = false)
+
+/** How early the first payment can come before its day, as a payment's own days start. */
+private const val LOAN_EARLY_DAYS = 10L

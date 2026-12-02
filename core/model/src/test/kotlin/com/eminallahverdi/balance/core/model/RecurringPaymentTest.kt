@@ -124,6 +124,13 @@ class RecurringPaymentTest {
         assertThat(payment().isLoggedBy(expense(date, categoryId = 3, minor = 8_00))).isFalse()
     }
 
+    @Test fun `with another loan in its category, only a payment naming it counts`() {
+        val school = loan(made = 2, left = 3)
+        assertThat(school.isLoggedBy(expense(date, categoryId = 3, minor = 1_000_00), aloneInCategory = false)).isFalse()
+        assertThat(school.isLoggedBy(expense(date, merchant = school.name, categoryId = 3, minor = 1_000_00), aloneInCategory = false)).isTrue()
+        assertThat(school.isLoggedBy(expense(date, merchant = " ${school.name.uppercase()} ", minor = 900_00), aloneInCategory = false)).isTrue()
+    }
+
     @Test fun `a payment is open to settle from a few days before its date`() {
         assertThat(payment().isOpen(date.minusDays(10))).isTrue()
         assertThat(payment().isOpen(date.minusDays(11))).isFalse()

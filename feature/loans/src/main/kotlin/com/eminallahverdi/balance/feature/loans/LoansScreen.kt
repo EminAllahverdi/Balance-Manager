@@ -57,9 +57,14 @@ private const val LOAN_COLOR = 0xFFF5B544
 private const val DUE_SOON_DAYS = 7L
 
 @Composable
-fun LoansRoute(onBack: () -> Unit, viewModel: LoansViewModel = hiltViewModel()) {
+fun LoansRoute(onBack: () -> Unit, onOpenTransaction: (Long) -> Unit = {}, viewModel: LoansViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val c = BtTheme.colors
+    // A loan tapped opens its own page in this one's place.
+    state.pageLoan?.let { loan ->
+        LoanPageScreen(loan, state, viewModel, onOpenTransaction)
+        return
+    }
 
     Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
         // The bottom padding keeps the last row clear of the add button.
@@ -87,7 +92,7 @@ fun LoansRoute(onBack: () -> Unit, viewModel: LoansViewModel = hiltViewModel()) 
             if (state.loans.isNotEmpty()) {
                 item { Summary(state) }
                 item(key = "bank") { Overline(stringResource(R.string.loans_bank_loans), Modifier.padding(top = 4.dp, start = 4.dp)) }
-                items(state.loans, key = { "l${it.id}" }) { loan -> LoanCard(loan, state, onClick = { viewModel.editLoan(loan) }) }
+                items(state.loans, key = { "l${it.id}" }) { loan -> LoanCard(loan, state, onClick = { viewModel.openLoan(loan) }) }
             }
             if (state.cards.isNotEmpty()) {
                 item(key = "cards") { Overline(stringResource(R.string.loans_cards), Modifier.padding(top = 4.dp, start = 4.dp)) }
@@ -103,7 +108,8 @@ fun LoansRoute(onBack: () -> Unit, viewModel: LoansViewModel = hiltViewModel()) 
 
     when (val sheet = state.sheet) {
         LoansSheet.New -> NewEntrySheet(viewModel)
-        is LoansSheet.Loan -> LoanEditorSheet(sheet.draft, state, viewModel)
+        // On a loan's page the editor is its Settings tab, not a sheet.
+        is LoansSheet.Loan -> if (state.page == null) LoanEditorSheet(sheet.draft, state, viewModel)
         is LoansSheet.NewDebt -> DebtEditorSheet(sheet.draft, state, viewModel)
         is LoansSheet.NewBill -> BillEditorSheet(sheet.draft, state, viewModel)
         is LoansSheet.Pay -> PaySheet(sheet.draft, state, viewModel)

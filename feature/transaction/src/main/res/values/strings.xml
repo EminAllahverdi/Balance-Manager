@@ -104,4 +104,6 @@
     <string name="quickadd_debts_money_came_hint">Borrowed money comes into the account and isn\'t income. You\'ll owe it back.</string>
     <string name="quickadd_i_paid_someone_back">Or I paid someone back</string>
     <string name="quickadd_they_paid_me_back">Or they paid me back</string>
+    <string name="quickadd_loan">Loan</string>
+    <string name="quickadd_loan_payment">Payment %1$d of %2$d for %3$s. %4$s left after it.</string>
 </resources>

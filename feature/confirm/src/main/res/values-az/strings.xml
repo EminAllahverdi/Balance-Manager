@@ -32,4 +32,6 @@
     <string name="confirm_got_it">Aydındır</string>
     <string name="confirm_skipped">%1$s keçildi · %2$s</string>
     <string name="confirm_undo">Geri qaytar</string>
+    <string name="confirm_for_whom">Kimin üçün · %1$s</string>
+    <string name="confirm_change_who">Kimin üçün olduğunu dəyiş</string>
 </resources>

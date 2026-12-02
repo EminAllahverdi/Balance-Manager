@@ -51,7 +51,7 @@
     <string name="loans_commission">Komissiya</string>
     <string name="loans_category">Kateqoriya</string>
     <string name="loans_sub_category">Alt kateqoriya</string>
-    <string name="loans_category_counts">Burada qeyd olunan istənilən xərc, məbləğindən asılı olmayaraq, kreditin ödənişi sayılır. Ona görə kredit üçün ayrıca alt kateqoriya seçin.</string>
+    <string name="loans_category_counts">Ödəniş bu krediti adlandıranda sayılır: + bölməsində onu seçmək bunu edir. Burada yeganə kredit olduqca, burada xərclənən hər şey də, məbləğindən asılı olmayaraq, sayılır.</string>
     <string name="loans_payments_from">Ödənişlər hansı hesabdan</string>
     <string name="loans_loan_moves_no_money">Kredit əlavə etmək pulu hərəkət etdirmir. Hər ödəniş qeyd edəndə bu hesabdan çıxılır.</string>
     <string name="loans_next_payment">Növbəti ödəniş</string>
@@ -123,4 +123,19 @@
         <item quantity="one">Ad %2$s ilə olan %1$d borcda və qaytarılanların qeydlərində dəyişəcək.</item>
         <item quantity="other">Ad %2$s ilə olan %1$d borcda və qaytarılanların qeydlərində dəyişəcək.</item>
     </plurals>
+    <string name="loans_payments">Ödənişlər</string>
+    <string name="loans_settings">Ayarlar</string>
+    <string name="loans_next">Növbəti</string>
+    <string name="loans_to_come">Qarşıda · %1$d</string>
+    <string name="loans_paid_n">Ödənilib · %1$d</string>
+    <string name="loans_left_to_pay_title">Ödəniləcək</string>
+    <string name="loans_borrowed_title">Borc alınan</string>
+    <string name="loans_paid_of">Ödənilib: %1$d / %2$d</string>
+    <string name="loans_rate_a_year">illik %1$s%%</string>
+    <string name="loans_from_account">%1$s hesabından</string>
+    <string name="loans_paid_on_from">Ödənilib %1$s · %2$s</string>
+    <string name="loans_paid_before">Əlavə olunmazdan əvvəl ödənilib</string>
+    <string name="loans_payment_last">Ödəniş %1$d, sonuncu</string>
+    <string name="loans_payment_n_of">Ödəniş %1$d / %2$d</string>
+    <string name="loans_remove_loan">Krediti sil</string>
 </resources>

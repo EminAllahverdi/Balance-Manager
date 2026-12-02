@@ -83,7 +83,7 @@ class BankAlertRepository @Inject constructor(
         }
         return combine(dao.observe(since.toEpochMilli()), known, catalog.accounts, preferences.preferences) { entries, k, accounts, settings ->
             val defaultAccount = defaultAccountId(settings, accounts)
-            entries.map { it.toModel() }.map { PendingItem(it, guessFor(it, k.aliases, k.merchants, k.categories, defaultAccount, k.payments, accounts, k.history)) }
+            entries.map { it.toModel() }.map { PendingItem(it, guessFor(it, k.aliases, k.merchants, k.categories, defaultAccount, k.payments, accounts, k.history).chosenFor(it)) }
         }
     }
 
@@ -99,7 +99,7 @@ class BankAlertRepository @Inject constructor(
         val aliases = dao.observeAliases().first().associate { it.raw to it.merchantId }
         val accounts = catalog.accounts.first()
         val defaultAccount = defaultAccountId(preferences.current(), accounts)
-        return guessFor(entry, aliases, catalog.merchants.first(), catalog.categories.first(), defaultAccount, recurring.payments.first(), accounts, recentHistory().first())
+        return guessFor(entry, aliases, catalog.merchants.first(), catalog.categories.first(), defaultAccount, recurring.payments.first(), accounts, recentHistory().first()).chosenFor(entry)
     }
 
     /** Remembers which apps send notifications, so bank apps can be picked from them. Only their names. */
@@ -213,6 +213,9 @@ class BankAlertRepository @Inject constructor(
 
     suspend fun skip(id: Long) = dao.setStatus(id, PendingStatus.SKIPPED.name)
 
+    /** Who it's for, picked on To confirm without opening it. Confirm and quick add use it from then on. */
+    suspend fun setPerson(id: Long, personId: Long) = dao.setPerson(id, personId)
+
     /** Takes back a skip made a moment ago, so the entry waits on To confirm again. */
     suspend fun unskip(id: Long) = dao.setStatus(id, PendingStatus.WAITING.name)
 
@@ -227,3 +230,6 @@ class BankAlertRepository @Inject constructor(
             .digest("$packageName|$title|$text|${postedAt.toEpochMilli()}".toByteArray())
             .joinToString("") { "%02x".format(it) }
 }
+
+/** The person the owner picked for a waiting payment wins over the one guessed. */
+private fun EntryGuess.chosenFor(entry: PendingEntry): EntryGuess = entry.personId?.let { copy(personId = it) } ?: this

@@ -27,6 +27,7 @@ import com.eminallahverdi.balance.core.model.PendingEntry
 import com.eminallahverdi.balance.core.model.PendingStatus
 import com.eminallahverdi.balance.core.model.Person
 import com.eminallahverdi.balance.core.model.RecurringPayment
+import com.eminallahverdi.balance.core.model.isPaidEarlyBy
 import com.eminallahverdi.balance.core.model.SpokenEntry
 import com.eminallahverdi.balance.core.model.SpokenLanguage
 import com.eminallahverdi.balance.core.model.SpokenNames
@@ -116,6 +117,8 @@ data class QuickAddUiState(
     val heard: String? = null,
     /** On the Debt tab: what it's making, once one of its kinds is picked. */
     val debt: QuickDebt? = null,
+    /** Bank loans still running, offered by name when their category is picked. */
+    val loans: List<RecurringPayment> = emptyList(),
     /** Every debt and what's left of it, for the people to pay back and the names to pick from. */
     val debts: List<DebtBalance> = emptyList(),
     /** Ready-made entries from bank notifications, still waiting on To confirm, with what each would be saved as. */
@@ -143,6 +146,20 @@ data class QuickAddUiState(
             (pending != null || step == QuickAddStep.CATEGORY || step == QuickAddStep.DEBT || kind == TransactionKind.TRANSFER)
 
     val isDebt: Boolean get() = kind == TransactionKind.DEBT
+
+    /**
+     * Loans filed under the category picked, or one of its sub-categories: offered by name where the shops are, so a
+     * payment says which loan it pays. Any category can hold loans; none has to be set up for it.
+     */
+    val loansHere: List<RecurringPayment>
+        get() {
+            val top = categoryId ?: return emptyList()
+            if (kind != TransactionKind.EXPENSE) return emptyList()
+            return loans.filter { loan -> loan.categoryId == top || allCategories.any { it.id == loan.categoryId && it.parentId == top } }
+        }
+
+    /** The loan this payment names, once one is picked. */
+    val pickedLoan: RecurringPayment? get() = loansHere.firstOrNull { it.name.trim().equals(merchant.trim(), ignoreCase = true) }
 
     /** Which way a bank payment's money went, or null for anything typed in. */
     val bankFlow: BankFlow? get() = pending?.flow
@@ -208,6 +225,7 @@ class QuickAddViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { debtRepository.debts.collect { all -> _state.update { it.copy(debts = all) } } }
+        viewModelScope.launch { recurring.payments.collect { all -> _state.update { it.copy(loans = all.filter { p -> p.loan != null && !p.isFinished }) } } }
         viewModelScope.launch {
             bankAlerts.items(Instant.now()).collect { items -> _state.update { it.copy(waiting = items.filter { item -> item.entry.status == PendingStatus.WAITING }) } }
         }
@@ -550,6 +568,12 @@ class QuickAddViewModel @Inject constructor(
     fun selectToAccount(id: Long) = _state.update { it.copy(toAccountId = id) }
     fun setMerchant(text: String) = _state.update { it.copy(merchant = text) }
 
+    /**
+     * One of the category's loans: its name as the merchant, which is what makes the payment count towards it, and its
+     * payment, sub-category, person and account filled in. Tapping it again clears it.
+     */
+    fun pickLoan(loan: RecurringPayment) = _state.update { it.withLoan(loan) }
+
     /** A merchant stays optional, so tapping the selected one clears it. */
     fun toggleMerchant(name: String) = _state.update { it.copy(merchant = if (it.merchant.trim().equals(name, ignoreCase = true)) "" else name) }
     fun pickMerchant(name: String) = _state.update { it.copy(merchant = name, typing = null) }
@@ -574,6 +598,8 @@ class QuickAddViewModel @Inject constructor(
         val accountId = s.accountId ?: return
         viewModelScope.launch {
             val transfer = s.kind == TransactionKind.TRANSFER
+            // Read before saving: the entry going in may move the loan by itself, and it mustn't move twice.
+            val loanBefore = s.pickedLoan?.takeIf { s.payment == null && s.editing == null && s.kind == TransactionKind.EXPENSE }?.let { recurring.get(it.id) }
             transactions.save(
                 Transaction(
                     id = s.editing?.id ?: 0,
@@ -595,9 +621,20 @@ class QuickAddViewModel @Inject constructor(
                 externalId = s.pending?.externalId,
             )
             s.payment?.let { recurring.logged(it) }
+            loanBefore?.let { payEarly(it, s.date) }
             s.pending?.let { bankAlerts.markAdded(it, s.merchant) }
             finishSave(s)
         }
+    }
+
+    /**
+     * A payment picked as a loan's, made before that payment's days begin, still pays it: the owner named the loan. Paid
+     * within its days, the loan moves on by itself once the entry is in. An entry this early sits before the next
+     * payment's days too, so it can't count twice.
+     */
+    private suspend fun payEarly(loan: RecurringPayment, date: LocalDate) {
+        if (!loan.isPaidEarlyBy(date)) return
+        if (recurring.get(loan.id)?.nextDate == loan.nextDate) recurring.logged(loan)
     }
 
     /**
@@ -818,4 +855,25 @@ internal fun QuickAddUiState.withDistinctAccounts(): QuickAddUiState =
 internal fun Money.toInputText(): String {
     val fraction = minor % 100
     return if (fraction == 0L) "${minor / 100}" else "${minor / 100}.${fraction.toString().padStart(2, '0')}"
+}
+
+/** [loan] picked on the entry page, or cleared when it already was. */
+internal fun QuickAddUiState.withLoan(loan: RecurringPayment): QuickAddUiState {
+    if (pickedLoan?.id == loan.id) return copy(merchant = "")
+    val sub = allCategories.firstOrNull { it.id == loan.categoryId && it.parentId != null }
+    return copy(
+        merchant = loan.name,
+        amountText = loan.amountDue.toInputText(),
+        subCategoryId = sub?.id ?: subCategoryId,
+        personId = loan.personId?.takeIf { p -> people.any { it.id == p } } ?: personId,
+        accountId = loan.accountId.takeIf { a -> accounts.any { it.id == a && !it.isArchived } } ?: accountId,
+    )
+}
+
+/** What a payment of [amount] does to [loan]: which payment it is, and what's left after it. */
+internal fun loanPaymentFacts(loan: RecurringPayment, amount: Money?): Pair<Pair<Int, Int>, Money>? {
+    val terms = loan.loan ?: return null
+    val paid = amount ?: loan.amountDue
+    val left = loan.stillToPay - paid
+    return (terms.paymentsMade + 1 to terms.term) to (if (left.isNegative) Money.ZERO else left)
 }

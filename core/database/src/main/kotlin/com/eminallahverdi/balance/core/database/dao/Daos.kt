@@ -235,6 +235,8 @@ interface PendingEntryDao {
 
     @Query("UPDATE pending_entry SET status = :status WHERE id = :id") suspend fun setStatus(id: Long, status: String)
 
+    @Query("UPDATE pending_entry SET person_id = :personId WHERE id = :id") suspend fun setPerson(id: Long, personId: Long)
+
     @Query("DELETE FROM pending_entry WHERE status <> 'WAITING' AND posted_at < :before") suspend fun deleteFinishedBefore(before: Long)
 
     @Query("SELECT * FROM merchant_alias") fun observeAliases(): Flow<List<MerchantAliasEntity>>

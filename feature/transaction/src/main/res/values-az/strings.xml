@@ -104,4 +104,6 @@
     <string name="quickadd_debts_money_came_hint">Borc alınan pul hesaba daxil olur və gəlir sayılmır. Onu qaytarmalı olacaqsınız.</string>
     <string name="quickadd_i_paid_someone_back">Və ya kiməsə borcu qaytardım</string>
     <string name="quickadd_they_paid_me_back">Və ya borcu mənə qaytardılar</string>
+    <string name="quickadd_loan">Kredit</string>
+    <string name="quickadd_loan_payment">%3$s: ödəniş %1$d / %2$d. Ondan sonra %4$s qalır.</string>
 </resources>

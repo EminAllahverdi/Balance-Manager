@@ -3,6 +3,7 @@ package com.eminallahverdi.balance.feature.loans
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -96,14 +97,17 @@ internal fun NewEntrySheet(vm: LoansViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LoanEditorSheet(draft: LoanDraft, state: LoansUiState, vm: LoansViewModel) {
+internal fun LoanEditorSheet(draft: LoanDraft, state: LoansUiState, vm: LoansViewModel, inline: Boolean = false) {
     val subCategories = state.subCategoriesOf(draft.categoryId)
     var confirmRemove by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
 
-    SheetFrame(vm::closeSheet) {
-        EditorTitle(if (draft.isNew) stringResource(R.string.loans_new_loan) else stringResource(R.string.loans_edit_loan), onRemove = if (draft.isNew) null else ({ confirmRemove = true })) {
-            CategoryTile("account_balance", 0xFFF5B544)
+    // On a loan's own page it's the Settings tab, in the page; anywhere else a sheet.
+    val body: @Composable ColumnScope.() -> Unit = {
+        if (!inline) {
+            EditorTitle(if (draft.isNew) stringResource(R.string.loans_new_loan) else stringResource(R.string.loans_edit_loan), onRemove = if (draft.isNew) null else ({ confirmRemove = true })) {
+                CategoryTile("account_balance", 0xFFF5B544)
+            }
         }
         BtTextField(draft.name, stringResource(R.string.loans_name_like_car_loan), { vm.updateLoan { copy(name = it) } })
         // Labels, not placeholders: filled in, these are bare numbers.
@@ -132,7 +136,7 @@ internal fun LoanEditorSheet(draft: LoanDraft, state: LoansUiState, vm: LoansVie
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EditorField(stringResource(R.string.loans_last_payment_if_different), Modifier.weight(1f)) {
                 // Empty, it shows what the borrowed amount and rate work out to, which is what the loan uses.
-                BtTextField(draft.lastAmountText, draft.impliedLast?.let(MoneyFormat::format) ?: "${MoneyFormat.SYMBOL}0.00", { vm.updateLoan { copy(lastAmountText = it) } }, keyboardOptions = AmountKeyboard)
+                BtTextField(draft.lastAmountText, (draft.impliedLast ?: draft.amount)?.let(MoneyFormat::format) ?: "${MoneyFormat.SYMBOL}0.00", { vm.updateLoan { copy(lastAmountText = it) } }, keyboardOptions = AmountKeyboard)
             }
             EditorField(stringResource(R.string.loans_commission), Modifier.weight(1f)) {
                 BtTextField(draft.commissionText, stringResource(R.string.loans_optional), { vm.updateLoan { copy(commissionText = it) } }, keyboardOptions = AmountKeyboard)
@@ -157,7 +161,16 @@ internal fun LoanEditorSheet(draft: LoanDraft, state: LoansUiState, vm: LoansVie
         EditorField(stringResource(R.string.loans_next_payment)) { DateChip(draft.nextDate, state.today) { pickDate = true } }
         draft.preview?.let { LoanSums(it) }
         PrimaryButton(stringResource(R.string.loans_save), vm::saveLoan, enabled = draft.canSave)
+        if (inline && !draft.isNew) {
+            Text(
+                stringResource(R.string.loans_remove_loan),
+                style = BtTheme.type.label,
+                color = BtTheme.colors.moneyExpense,
+                modifier = Modifier.align(Alignment.CenterHorizontally).clip(BtShapes.full).clickable { confirmRemove = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
     }
+    if (inline) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), content = body) else SheetFrame(vm::closeSheet, body)
 
     // Outside the sheet: a dialog created inside it takes on the sheet's window and sticks to the bottom edge.
     if (pickDate) {

@@ -89,16 +89,19 @@ data class RecurringPayment(
 
     /**
      * Whether [expense] is this occurrence, logged by hand: the same name, or the same category and amount. A loan's
-     * category, usually a sub-category of its own, is where its payments go, so anything spent there counts, whatever the
-     * amount: an early or rounded payment still moves the loan on. Other payments share their category, as subscriptions
-     * do, so the amount has to match too. Each occurrence has its own days, up to where the next one's start, so one entry
-     * can't settle two.
+     * payment names it, as picking the loan in quick add does, and then counts whatever the amount: an early or rounded
+     * payment still moves the loan on. Anything spent in a loan's category counts too, but only while it's the only loan
+     * there ([aloneInCategory]), so with two loans in one category a payment never moves both. Other payments share their
+     * category, as subscriptions do, so the amount has to match. Each occurrence has its own days, up to where the next
+     * one's start, so one entry can't settle two.
      */
-    fun isLoggedBy(expense: TransactionDetails): Boolean {
+    fun isLoggedBy(expense: TransactionDetails, aloneInCategory: Boolean = true): Boolean {
         val entry = expense.transaction
         if (entry.kind != TransactionKind.EXPENSE) return false
         if (entry.date.isBefore(firstLoggedDay) || !entry.date.isBefore(advanced().firstLoggedDay)) return false
-        return expense.merchant?.name.equals(name, ignoreCase = true) || (entry.categoryId == categoryId && (loan != null || entry.amount == amountDue))
+        if (expense.merchant?.name?.trim().equals(name.trim(), ignoreCase = true)) return true
+        if (entry.categoryId != categoryId) return false
+        return if (loan != null) aloneInCategory else entry.amount == amountDue
     }
 
     /** Whether an entry could settle this occurrence yet: its days have begun, a little before the date itself. */
