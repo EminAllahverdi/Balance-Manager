@@ -1,6 +1,6 @@
 # Cibim screens
 
-Every screen of the app as of Cibim 1.4.0, 96 boards in all: one page per area of the app (Home, Adding, History, Reports, Accounts, Loans & debts, To confirm, Settings, First run, Widgets & icon), and on each a titled row per flow, left to right in the order things happen. Settings' Language row shows the app in Azerbaijani.
+Every screen of the app as of Cibim 1.9.0, 163 boards in all: one page per area of the app (Home, Adding, History, Reports, Accounts, Loans & debts, To confirm, Settings, First run, Widgets & icon), and on each a titled row per flow, left to right in the order things happen. Settings' Language row shows the app in Azerbaijani.
 
 - `index.html` shows them all, laid out that way. Open it in a browser from a clone, or through GitHub Pages if it's turned on for `docs`.
 - `boards/` holds each board as a self-contained page, 390 × 844 like a phone. They load Manrope, Space Grotesk and Material Symbols from Google Fonts, and link to each other where a tap leads somewhere.

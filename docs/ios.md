@@ -15,7 +15,7 @@ This repo is the Android app, in Kotlin and Jetpack Compose. This page is the ma
 | `feature/*` | One module per area of the app, matching the screens' pages | Each screen's behaviour. Its texts are in `res/values/strings.xml`, with Azerbaijani in `res/values-az/strings.xml` |
 | `core/designsystem` | The Compose theme, fonts (`res/font`, licences in `docs/licenses`), components, and `BtIcons`, which maps icon names to icons | The look, in code |
 | `docs/design` | The design system: principles, colours, type, spacing, patterns (`README.md`, `tokens.json`), and the app icon | The look, written down |
-| `docs/design/screens` | Every screen, 96 boards by page and flow (`index.html`), Azerbaijani included | What each screen looks like |
+| `docs/design/screens` | Every screen, 163 boards by page and flow (`index.html`), Azerbaijani included | What each screen looks like |
 
 The files in `core/model` that hold the trickiest rules:
 
