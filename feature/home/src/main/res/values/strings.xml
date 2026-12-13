@@ -47,4 +47,12 @@
         <item quantity="other">%d categories</item>
     </plurals>
     <string name="home_left_after_planned">left after %1$s planned</string>
+    <string name="home_edit_home">Edit Home</string>
+    <string name="home_edit_home_caption">Accounts and people, in one row or a grid</string>
+    <string name="home_layout_title">Home</string>
+    <string name="home_layout_accounts">Accounts</string>
+    <string name="home_layout_people">People</string>
+    <string name="home_one_row">One row</string>
+    <string name="home_grid_of_four">Grid of four</string>
+    <string name="home_layout_note">Each change shows on Home straight away. The same choices are in Settings.</string>
 </resources>

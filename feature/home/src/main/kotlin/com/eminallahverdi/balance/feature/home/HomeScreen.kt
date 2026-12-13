@@ -128,8 +128,6 @@ fun HomeRoute(
             }
         }
         Row(Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = HEADER_TOP).height(HEADER_ROW), verticalAlignment = Alignment.CenterVertically) {
-            BtIconButton(if (state.hideAmounts) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, stringResource(R.string.home_show_hide_amounts), viewModel::toggleHideAmounts)
-            Spacer(Modifier.width(8.dp))
             BtIconButton(Icons.Rounded.Settings, stringResource(R.string.home_settings), onOpenSettings)
         }
     }
@@ -165,6 +163,8 @@ private fun MonthPage(
     val span = if (isCurrent) state.spentSpan else SpentSpan.MONTH
     var pickingSpan by rememberSaveable { mutableStateOf(false) }
     if (pickingSpan) SpanSheet(span, spanTotals, vm::setSpentSpan) { pickingSpan = false }
+    var editingHome by rememberSaveable { mutableStateOf(false) }
+    if (editingHome) HomeLayoutSheet(state.accountsGrid, state.peopleGrid, vm::setAccountsGrid, vm::setPeopleGrid) { editingHome = false }
 
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
@@ -249,12 +249,15 @@ private fun MonthPage(
                             }
                         }
                     }
-                    BtIconButton(
-                        icon = if (state.showChart) Icons.Rounded.AccountBalanceWallet else Icons.Rounded.PieChart,
-                        contentDescription = if (state.showChart) stringResource(R.string.home_show_the_balance) else stringResource(R.string.home_show_pie),
-                        onClick = { vm.setShowChart(!state.showChart) },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp),
-                    )
+                    // The eye sits on the card because everything it hides is on it or under it.
+                    Row(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BtIconButton(if (state.hideAmounts) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, stringResource(R.string.home_show_hide_amounts), vm::toggleHideAmounts)
+                        BtIconButton(
+                            icon = if (state.showChart) Icons.Rounded.AccountBalanceWallet else Icons.Rounded.PieChart,
+                            contentDescription = if (state.showChart) stringResource(R.string.home_show_the_balance) else stringResource(R.string.home_show_pie),
+                            onClick = { vm.setShowChart(!state.showChart) },
+                        )
+                    }
                 }
             }
         }
@@ -272,7 +275,8 @@ private fun MonthPage(
         if (people.isNotEmpty()) {
             item(key = "people") {
                 PersonStrip(
-                    cards = people.take(PEOPLE_CARDS),
+                    people = people,
+                    grid = state.peopleGrid,
                     money = ::money,
                     onOpen = { id -> onOpen(null, id) },
                     onDrop = { ids -> vm.reorderPeople(reorderWithin(summary?.byPerson.orEmpty().map { it.person }, ids)) },
@@ -309,6 +313,9 @@ private fun MonthPage(
                     onOpen = { categoryId -> onOpen(categoryId, row.person.id) },
                 )
             }
+        }
+        if (loaded != null) {
+            item(key = "edit") { EditHomeRow { editingHome = true } }
         }
     }
 }

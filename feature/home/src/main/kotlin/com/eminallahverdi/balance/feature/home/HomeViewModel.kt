@@ -53,6 +53,7 @@ data class HomeUiState(
     val otherBalances: List<AccountBalance> = emptyList(),
     /** Four accounts at a time in a grid that pages sideways, instead of one row. */
     val accountsGrid: Boolean = false,
+    val peopleGrid: Boolean = false,
     val expandedPersonId: Long? = null,
     /** Recurring payments waiting to be confirmed. */
     val duePayments: Int = 0,
@@ -117,6 +118,7 @@ class HomeViewModel @Inject constructor(
             balances = included,
             otherBalances = balances.filterNot { it.account.includeInTotal },
             accountsGrid = p.homeAccountsGrid,
+            peopleGrid = p.homePeopleGrid,
             expandedPersonId = e,
             duePayments = payments.count { it.isDue(today) },
             toConfirm = waiting,
@@ -145,6 +147,8 @@ class HomeViewModel @Inject constructor(
     fun reorderPeople(ordered: List<Person>) { viewModelScope.launch { catalog.reorderPeople(ordered) } }
     fun setSpentSpan(span: SpentSpan) { viewModelScope.launch { prefs.setHomeSpentSpan(span) } }
     fun togglePerson(id: Long) = expanded.update { if (it == id) null else id }
+    fun setAccountsGrid(grid: Boolean) { viewModelScope.launch { prefs.setHomeAccountsGrid(grid) } }
+    fun setPeopleGrid(grid: Boolean) { viewModelScope.launch { prefs.setHomePeopleGrid(grid) } }
     fun setShowChart(show: Boolean) { viewModelScope.launch { prefs.setHomeChart(show) } }
     fun setChartIncome(income: Boolean) { viewModelScope.launch { prefs.setHomeChartIncome(income) } }
 

@@ -135,6 +135,9 @@
     <string name="settings_accounts_one_row">Bir sıra</string>
     <string name="settings_accounts_grid">Dördlü cədvəl</string>
     <string name="settings_accounts_grid_caption">Qalanları üçün yana sürüşdürün.</string>
+    <string name="settings_people_on_home">Əsas səhifədə şəxslər</string>
+    <string name="settings_people_row_caption">Yan-yana dördü, qalanları üçün yana sürüşdürün.</string>
+    <string name="settings_people_tap">Hər iki halda şəxsə toxunanda onun xərcləri açılır, basıb saxlayanda yeri dəyişir.</string>
     <string name="settings_accounts_tap">Hər iki halda hesaba toxunanda onun əməliyyatları açılır.</string>
     <string name="settings_accountant">Mühasibim üçün nüsxə</string>
     <string name="settings_accountant_sending">Nüsxə göndərilir…</string>

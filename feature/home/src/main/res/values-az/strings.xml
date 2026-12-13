@@ -47,4 +47,12 @@
         <item quantity="other">%d kateqoriya</item>
     </plurals>
     <string name="home_left_after_planned">qalır, %1$s planlaşdırılıb</string>
+    <string name="home_edit_home">Əsas səhifəni dəyiş</string>
+    <string name="home_edit_home_caption">Hesablar və şəxslər, bir sırada və ya cədvəldə</string>
+    <string name="home_layout_title">Əsas səhifə</string>
+    <string name="home_layout_accounts">Hesablar</string>
+    <string name="home_layout_people">Şəxslər</string>
+    <string name="home_one_row">Bir sıra</string>
+    <string name="home_grid_of_four">Dördlü cədvəl</string>
+    <string name="home_layout_note">Hər dəyişiklik əsas səhifədə dərhal görünür. Eyni seçimlər Ayarlarda da var.</string>
 </resources>

@@ -94,7 +94,7 @@ private fun AccountTile(item: AccountBalance, counted: Boolean, balance: (Money)
 
 /** Which page of accounts is showing: a short bar for this one, dots for the rest. */
 @Composable
-private fun PageDots(current: Int, count: Int) {
+internal fun PageDots(current: Int, count: Int) {
     val c = BtTheme.colors
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
         repeat(count) { i ->

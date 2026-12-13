@@ -101,6 +101,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setTheme(theme: ThemePreference) { viewModelScope.launch { prefs.setTheme(theme) } }
     fun setHomeAccountsGrid(grid: Boolean) { viewModelScope.launch { prefs.setHomeAccountsGrid(grid) } }
+    fun setHomePeopleGrid(grid: Boolean) { viewModelScope.launch { prefs.setHomePeopleGrid(grid) } }
     fun setWidgetBalanceMode(mode: WidgetBalanceMode) { viewModelScope.launch { prefs.setWidgetBalanceMode(mode) } }
     fun setAppLock(enabled: Boolean) { viewModelScope.launch { prefs.setAppLock(enabled) } }
 

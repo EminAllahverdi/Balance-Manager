@@ -135,6 +135,9 @@
     <string name="settings_accounts_one_row">One row</string>
     <string name="settings_accounts_grid">Grid of four</string>
     <string name="settings_accounts_grid_caption">Swipe sideways for the rest.</string>
+    <string name="settings_people_on_home">People on Home</string>
+    <string name="settings_people_row_caption">Four across, then swipe sideways for the rest.</string>
+    <string name="settings_people_tap">Either way, tapping someone opens their spending, and holding them moves them.</string>
     <string name="settings_accounts_tap">Either way, tapping an account opens its transactions.</string>
     <string name="settings_accountant">Copy for my accountant</string>
     <string name="settings_accountant_sending">Sending a copy…</string>
