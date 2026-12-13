@@ -51,6 +51,23 @@ class CatalogRepository @Inject constructor(
         }
     }
 
+    /**
+     * The sub-category of [parent] named [name], made while adding an entry: one of that name already there (archived or
+     * not, whatever its case) is used, and brought back if archived; otherwise a new one, looking like its parent and
+     * for whoever the parent is for, goes last. Its id.
+     */
+    suspend fun subCategoryNamed(parent: Category, name: String): Long = db.withTransaction {
+        val siblings = categoryDao.getAll().map { it.toModel() }.filter { it.parentId == parent.id }
+        val same = siblings.firstOrNull { it.name.trim().caseKey() == name.trim().caseKey() }
+        when {
+            same == null -> categoryDao.upsert(
+                Category(id = 0, name = name.trim(), type = parent.type, parentId = parent.id, icon = parent.icon, color = parent.color, sortOrder = siblings.size).toEntity(),
+            )
+            same.isArchived -> same.id.also { categoryDao.upsert(same.copy(isArchived = false).toEntity()) }
+            else -> same.id
+        }
+    }
+
     suspend fun saveAccount(account: Account): Long = accountDao.upsert(account.toEntity())
 
     suspend fun reorderPeople(ordered: List<Person>) =

@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.SubdirectoryArrowRight
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowForward
@@ -380,12 +381,12 @@ private fun EntryStep(state: QuickAddUiState, vm: QuickAddViewModel, onOpenCalen
                     else -> Unit
                 }
                 if (debt.type.hasCategory) {
-                    if (state.subCategories.isNotEmpty()) SubCategories(state, vm)
+                    if (state.offersSubCategories) SubCategories(state, vm)
                     Merchants(state, vm)
                     ForWhom(state, vm)
                 }
             } else {
-                if (state.subCategories.isNotEmpty()) SubCategories(state, vm)
+                if (state.offersSubCategories) SubCategories(state, vm)
                 // Where a category holds loans, they take the shops' place: a payment names the loan it pays.
                 if (state.loansHere.isNotEmpty()) LoanChips(state, vm) else Merchants(state, vm)
                 ForWhom(state, vm)
@@ -482,8 +483,22 @@ private fun TransferAccounts(state: QuickAddUiState, vm: QuickAddViewModel) {
 private fun SubCategories(state: QuickAddUiState, vm: QuickAddViewModel) {
     Section(stringResource(R.string.quickadd_sub_category)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val newSub = state.newSubName
             state.subCategories.forEach { sub ->
-                BtChip(sub.name, sub.id == state.subCategoryId, { vm.selectSubCategory(sub.id) }, outlined = true)
+                BtChip(sub.name, newSub == null && sub.id == state.subCategoryId, { vm.selectSubCategory(sub.id) }, outlined = true)
+            }
+            // Named here, made when the entry is saved.
+            if (newSub != null) BtChip(newSub, selected = true, onClick = vm::clearNewSubCategory, outlined = true)
+            if (state.subCategories.isEmpty() && newSub == null) {
+                BtChip(
+                    stringResource(R.string.quickadd_sub_category),
+                    selected = state.typing == QuickAddText.SUB_CATEGORY,
+                    onClick = vm::startNewSubCategory,
+                    leading = { Icon(Icons.Rounded.Add, null, tint = BtTheme.colors.textSecondary, modifier = Modifier.size(18.dp)) },
+                    outlined = true,
+                )
+            } else {
+                IconChip(Icons.Rounded.Add, stringResource(R.string.quickadd_add_a_sub_category), selected = state.typing == QuickAddText.SUB_CATEGORY, onClick = vm::startNewSubCategory)
             }
         }
     }
@@ -608,6 +623,7 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
     val c = BtTheme.colors
     val isMerchant = typing == QuickAddText.MERCHANT
     val isName = typing == QuickAddText.NAME
+    val isSub = typing == QuickAddText.SUB_CATEGORY
     val focus = remember { FocusRequester() }
     // What's there starts selected, so typing replaces it and a tap keeps it to correct.
     var field by remember(typing) {
@@ -615,6 +631,7 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
             QuickAddText.MERCHANT -> state.merchant
             QuickAddText.NOTE -> state.note
             QuickAddText.NAME -> state.debt?.who.orEmpty()
+            QuickAddText.SUB_CATEGORY -> state.subTyped
         }
         mutableStateOf(TextFieldValue(current, TextRange(0, current.length)))
     }
@@ -624,6 +641,7 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
             QuickAddText.MERCHANT -> vm.setMerchant(value.text)
             QuickAddText.NOTE -> vm.setNote(value.text)
             QuickAddText.NAME -> vm.setWho(value.text)
+            QuickAddText.SUB_CATEGORY -> vm.setSubTyped(value.text)
         }
     }
     // Names used before that start like what's typed, so the same person isn't spelt two ways.
@@ -669,6 +687,19 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
                 }
             }
         }
+        if (isSub && (state.subMatches.isNotEmpty() || state.isNewSub)) {
+            Row(Modifier.padding(top = 10.dp).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                state.subMatches.forEach { sub -> BtChip(sub.name, selected = false, onClick = { vm.chooseSubCategory(sub.id) }) }
+                if (state.isNewSub) {
+                    BtChip(
+                        stringResource(R.string.quickadd_add_sub_to, state.subTyped.trim(), state.category?.name.orEmpty()),
+                        selected = false,
+                        onClick = vm::addNewSubCategory,
+                        leading = { Icon(Icons.Rounded.Add, null, tint = c.textSecondary, modifier = Modifier.size(18.dp)) },
+                    )
+                }
+            }
+        }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(c.bgSurfaceRaised)
@@ -676,9 +707,9 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(when { isMerchant -> Icons.Rounded.Storefront; isName -> Icons.Rounded.Person; else -> Icons.AutoMirrored.Rounded.Notes }, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+                Icon(when { isMerchant -> Icons.Rounded.Storefront; isName -> Icons.Rounded.Person; isSub -> Icons.Rounded.SubdirectoryArrowRight; else -> Icons.AutoMirrored.Rounded.Notes }, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
                 Box(Modifier.weight(1f)) {
-                    if (field.text.isEmpty()) Text(when { isMerchant -> stringResource(R.string.quickadd_shop_or_service); isName -> if (state.debt?.type == DebtType.PAID_FOR_OTHERS) stringResource(R.string.quickadd_names_like) else stringResource(R.string.quickadd_name); else -> stringResource(R.string.quickadd_add_a_note) }, style = BtTheme.type.body, color = c.textMuted, maxLines = 1)
+                    if (field.text.isEmpty()) Text(when { isMerchant -> stringResource(R.string.quickadd_shop_or_service); isSub -> stringResource(R.string.quickadd_sub_category_name); isName -> if (state.debt?.type == DebtType.PAID_FOR_OTHERS) stringResource(R.string.quickadd_names_like) else stringResource(R.string.quickadd_name); else -> stringResource(R.string.quickadd_add_a_note) }, style = BtTheme.type.body, color = c.textMuted, maxLines = 1)
                     BasicTextField(
                         value = field,
                         onValueChange = ::change,
@@ -686,10 +717,10 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
                         textStyle = BtTheme.type.body.copy(color = c.textPrimary),
                         cursorBrush = SolidColor(c.accentFill),
                         keyboardOptions = KeyboardOptions(
-                            capitalization = if (isMerchant || isName) KeyboardCapitalization.Words else KeyboardCapitalization.Sentences,
+                            capitalization = if (isMerchant || isName || isSub) KeyboardCapitalization.Words else KeyboardCapitalization.Sentences,
                             imeAction = ImeAction.Done,
                         ),
-                        keyboardActions = KeyboardActions(onDone = { vm.stopTyping() }),
+                        keyboardActions = KeyboardActions(onDone = { if (isSub) vm.addNewSubCategory() else vm.stopTyping() }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
                 }

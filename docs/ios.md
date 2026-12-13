@@ -41,6 +41,7 @@ The files in `core/model` that hold the trickiest rules:
 - **Voice.** Apple's Speech framework works on the device for free. Whether it supports Azerbaijani needs checking with `SFSpeechRecognizer.supportedLocales()` on a device; Siri doesn't speak it.
 - **Receipts.** The QR code needs camera permission on iOS (VisionKit or AVFoundation). Apple's Vision doesn't list Azerbaijani for text recognition, so either test it on real receipts or use Google's ML Kit for iOS, the reader the Android app uses. e-kassa's public check works the same.
 - **Google Drive backup.** It needs its own Google Cloud project with an iOS OAuth client and the `drive.appdata` scope. Nothing in this repo is needed for that, and no keys are in it. iCloud is the simpler choice if backups don't have to move between the two apps.
+- **Closing a sheet with something typed in it** asks Discard or Keep editing instead of losing it, here as on Android. In SwiftUI, `.interactiveDismissDisabled(hasUnsaved)` stops the swipe, and the question goes on the sheet's own close.
 - **App lock** is LocalAuthentication, with the passcode as backup.
 - **Language.** English and Azerbaijani, switched in the app as well as in iOS's per-app language setting. The texts are in each Android module's `strings.xml`, ready to move into a String Catalog. What the user typed is never translated; only the starter template comes in both languages.
 

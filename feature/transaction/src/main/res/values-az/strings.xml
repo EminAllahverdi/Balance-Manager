@@ -108,4 +108,7 @@
     <string name="quickadd_loan_payment">%3$s: ödəniş %1$d / %2$d. Ondan sonra %4$s qalır.</string>
     <string name="quickadd_discard_entry_q">Bu qeyddən imtina edilsin?</string>
     <string name="quickadd_discard_changes_q">Dəyişikliklərdən imtina edilsin?</string>
+    <string name="quickadd_add_a_sub_category">Alt kateqoriya əlavə et</string>
+    <string name="quickadd_sub_category_name">Alt kateqoriyanın adı</string>
+    <string name="quickadd_add_sub_to">«%1$s» – %2$s kateqoriyasına əlavə et</string>
 </resources>

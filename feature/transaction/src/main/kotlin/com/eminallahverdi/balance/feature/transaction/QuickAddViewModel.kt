@@ -64,7 +64,10 @@ private const val MERCHANT_MATCHES = 3
 enum class QuickAddStep { CATEGORY, ENTRY, DEBT }
 
 /** What the phone's keyboard is open for, in place of the number pad. */
-enum class QuickAddText { MERCHANT, NOTE, NAME }
+enum class QuickAddText { MERCHANT, NOTE, NAME, SUB_CATEGORY }
+
+/** A sub-category named while adding an entry, under [parentId]. It's made only when the entry is saved. */
+data class NewSubCategory(val parentId: Long, val name: String)
 
 /**
  * What the Debt tab is making. [who] is one name, or several for a bill ("Sam, Alex and Kamal"). [parts]: money lent or
@@ -77,7 +80,7 @@ data class QuickDebt(val type: DebtType, val who: String = "", val parts: Int? =
 }
 
 /** What the user types on an entry: the amount, shop, note and a debt's name and share. */
-data class QuickAddTyped(val amountText: String, val merchant: String, val note: String, val who: String, val shareText: String)
+data class QuickAddTyped(val amountText: String = "", val merchant: String = "", val note: String = "", val who: String = "", val shareText: String = "", val newSub: String = "")
 
 /** A shop used often, and the category it was last filed under. */
 data class FrequentMerchant(val merchant: Merchant, val category: Category)
@@ -138,8 +141,25 @@ data class QuickAddUiState(
     val saved: Boolean = false,
     /** What was typed when this entry opened, filled in or not; anything typed since makes closing ask first. */
     val typedAtStart: QuickAddTyped? = null,
+    /** A new sub-category picked for this entry, made when it's saved. */
+    val newSub: NewSubCategory? = null,
+    /** What's in the text bar while a new sub-category is being named. */
+    val subTyped: String = "",
 ) {
-    val typed: QuickAddTyped get() = QuickAddTyped(amountText, merchant, note, debt?.who.orEmpty(), debt?.shareText.orEmpty())
+    val typed: QuickAddTyped get() = QuickAddTyped(amountText, merchant, note, debt?.who.orEmpty(), debt?.shareText.orEmpty(), newSubName.orEmpty())
+
+    /** The new sub-category's name, while the category it was named under is still the one picked. */
+    val newSubName: String? get() = newSub?.takeIf { it.parentId == categoryId }?.name
+
+    /** Any picked category offers its sub-categories, and a + to add one, even when it has none yet. */
+    val offersSubCategories: Boolean get() = category != null
+
+    /** Sub-categories already there that hold what's typed, so the same one isn't added twice. */
+    val subMatches: List<Category>
+        get() = subTyped.trim().caseKey().let { typed -> if (typed.isEmpty()) emptyList() else subCategories.filter { typed in it.name.caseKey() } }
+
+    /** What's typed isn't a sub-category of this one yet. */
+    val isNewSub: Boolean get() = subTyped.isNotBlank() && subCategories.none { it.name.trim().caseKey() == subTyped.trim().caseKey() }
 
     /** Something was typed and not saved, so swiping the sheet away, tapping outside it or Back asks before losing it. */
     val hasUnsaved: Boolean get() = !loading && !saved && typedAtStart != null && typed != typedAtStart
@@ -581,11 +601,37 @@ class QuickAddViewModel @Inject constructor(
         return true
     }
 
-    fun selectSubCategory(id: Long?) = _state.update { s ->
-        val next = if (s.subCategoryId == id) null else id
-        val override = s.allCategories.firstOrNull { it.id == next }?.defaultPersonId
-        s.copy(subCategoryId = next, personId = override?.takeIf { p -> s.people.any { it.id == p } } ?: s.personId)
+    fun selectSubCategory(id: Long?) = _state.update { s -> s.withSubCategory(if (s.subCategoryId == id && s.newSubName == null) null else id) }
+
+    private fun QuickAddUiState.withSubCategory(id: Long?): QuickAddUiState {
+        val override = allCategories.firstOrNull { it.id == id }?.defaultPersonId
+        return copy(subCategoryId = id, newSub = null, personId = override?.takeIf { p -> people.any { it.id == p } } ?: personId)
     }
+
+    /** The + after the sub-categories: the text bar opens to name a new one. */
+    fun startNewSubCategory() = _state.update { it.copy(typing = QuickAddText.SUB_CATEGORY, subTyped = "") }
+    fun setSubTyped(text: String) = _state.update { it.copy(subTyped = text) }
+
+    /** One that's already there, offered as the name was typed. */
+    fun chooseSubCategory(id: Long) = _state.update { it.withSubCategory(id).copy(typing = null, subTyped = "") }
+
+    /**
+     * Add "…": the name typed becomes this entry's sub-category, made under the picked category when the entry is saved.
+     * A name already there, in any case, picks that one instead.
+     */
+    fun addNewSubCategory() = _state.update { s ->
+        val name = s.subTyped.trim()
+        val parentId = s.categoryId
+        val same = s.subCategories.firstOrNull { it.name.trim().caseKey() == name.caseKey() }
+        when {
+            name.isEmpty() || parentId == null -> s.copy(typing = null)
+            same != null -> s.withSubCategory(same.id).copy(typing = null, subTyped = "")
+            else -> s.copy(newSub = NewSubCategory(parentId, name), subCategoryId = null, typing = null, subTyped = "")
+        }
+    }
+
+    /** Tapping the new one again drops it. */
+    fun clearNewSubCategory() = _state.update { it.copy(newSub = null) }
     fun selectPerson(id: Long) = _state.update { it.copy(personId = id) }
     fun selectAccount(id: Long) = _state.update { it.withAccount(id) }
     fun selectToAccount(id: Long) = _state.update { it.copy(toAccountId = id) }
@@ -609,6 +655,17 @@ class QuickAddViewModel @Inject constructor(
         val s = _state.value
         val amount = s.amount ?: return
         if (!s.canSave) return
+        // A sub-category named here is made first, then saved with like any other. Made twice, it's found by its name.
+        val newSub = s.newSubName
+        val parent = s.category
+        if (newSub != null && parent != null) {
+            viewModelScope.launch {
+                val id = catalog.subCategoryNamed(parent, newSub)
+                _state.update { it.copy(subCategoryId = id, newSub = null) }
+                save()
+            }
+            return
+        }
         if (s.isDebt) {
             viewModelScope.launch {
                 saveDebt(s, amount)
@@ -789,7 +846,7 @@ internal fun QuickAddUiState.freshAfter(added: PendingItem): QuickAddUiState = c
     debt = null,
     added = added,
     skipped = null,
-    typedAtStart = QuickAddTyped("", "", "", "", ""),
+    typedAtStart = QuickAddTyped(),
 )
 
 /**
