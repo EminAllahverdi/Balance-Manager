@@ -29,8 +29,9 @@ class VoiceEntryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // A debug build takes a sentence from adb, so the whole way to quick add can be tried without a microphone.
-        val typed = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_HEARD) else null
+        // A debug build takes a sentence from adb, so the whole way to quick add can be tried without a microphone. Several
+        // guesses, as the recogniser gives them, are split by |.
+        val typed = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_HEARD)?.split('|')?.joinToString("\n") { it.trim() } else null
         lifecycleScope.launch {
             when {
                 firstRun.isNeeded() -> {

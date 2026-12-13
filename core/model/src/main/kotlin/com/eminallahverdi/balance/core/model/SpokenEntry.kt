@@ -70,9 +70,14 @@ fun parseSpokenEntry(text: String, names: SpokenNames, language: SpokenLanguage)
     val person = takeBest(words, people) { it.name } ?: if (words.any { it.isOneOf(ME_WORDS) }) people.minByOrNull { it.sortOrder } else null
 
     val categories = names.categories.filterNot { it.isArchived }
-    val category = takeCategory(words, categories, names.categoryUse)
-    val known = takeBest(words, names.merchants.sortedByDescending { it.useCount }) { it.name }
-    val merchant = known?.name ?: newMerchant(words, language)
+    val merchants = names.merchants.sortedByDescending { it.useCount }
+    val shopFiling = bestSaid(words, merchants) { it.name }?.item?.lastCategoryId
+        ?.let { id -> setOfNotNull(id, categories.firstOrNull { it.id == id }?.parentId) }.orEmpty()
+    val category = takeCategory(words, categories, names.categoryUse, shopFiling)
+    val known = takeBest(words, merchants) { it.name }
+    // A kind of thing, as kafedə or bazarda, or a word of a category's name, is where the money went, not a shop's name.
+    val things = OTHER_WORDS.keys + categories.flatMap { partsOf(it.name) }
+    val merchant = known?.name ?: newMerchant(words, language, things)
 
     val byMerchant = known?.let { m -> categories.firstOrNull { it.id == m.lastCategoryId } }
     val byHint = if (category == null && byMerchant == null && !incomeSaid) {
@@ -97,6 +102,22 @@ fun parseSpokenEntry(text: String, names: SpokenNames, language: SpokenLanguage)
         daysAgo = daysAgo,
     )
 }
+
+/**
+ * The best of what a recogniser offers for one sentence: the guess that names the most, and of those its first, the one it
+ * was surest of. Returns the sentence chosen and what it named.
+ */
+fun parseBestSpokenEntry(heard: List<String>, names: SpokenNames, language: SpokenLanguage): Pair<String, SpokenEntry>? =
+    heard.filter { it.isNotBlank() }.distinct()
+        .map { it to parseSpokenEntry(it, names, language) }
+        .withIndex()
+        .maxWithOrNull(compareBy<IndexedValue<Pair<String, SpokenEntry>>>({ it.value.second.named() }, { -it.index }))
+        ?.value
+
+/** How much a sentence named: an amount and what it was for count most. */
+private fun SpokenEntry.named(): Int =
+    (if (amount != null) 4 else 0) + (if (debt != null || categoryId != null) 3 else 0) +
+        listOfNotNull(accountId, personId, merchant, counterparty).size
 
 /** A word as it was heard, lowercase, and folded to plain Latin letters so ə is e and ş is s. */
 private class Word(val lower: String, val azerbaijani: Boolean) {
@@ -123,9 +144,31 @@ private fun tokens(text: String, language: SpokenLanguage): List<Word> {
             if (pieces.isNotEmpty() && isEndings(fold(piece))) pieces[pieces.lastIndex] += piece else pieces += piece
             pieces
         }
-    }.map { Word(it, azerbaijani) }.toList()
+    }.toList().let(::joinCompounds).map { Word(it, azerbaijani) }
 }
 
+/**
+ * Two words heard for one written as one, as "alış-veriş" or "alış veriş" for alışveriş. Only words known to be one are
+ * joined, with any endings the second carries: alış-verişə.
+ */
+private fun joinCompounds(words: List<String>): List<String> {
+    val joined = mutableListOf<String>()
+    var i = 0
+    while (i < words.size) {
+        val next = words.getOrNull(i + 1)
+        val both = next?.let { fold(words[i] + it) }
+        if (both != null && COMPOUNDS.any { both == it || both.startsWith(it) && isEndings(both.substring(it.length)) }) {
+            joined += words[i] + next
+            i += 2
+        } else {
+            joined += words[i]
+            i++
+        }
+    }
+    return joined
+}
+
+private val FRACTION_WORDS = setOf("tam", "onda", "yuzde")
 private val CURRENCY = setOf("manat", "manats", "manatliq", "manatlik", "azn", "dollar", "dollars", "man")
 private val MINOR_UNITS = setOf("qepik", "qepiy", "gepik", "kepik", "cent", "cents", "kopek", "qapik")
 
@@ -135,17 +178,42 @@ private val MINOR_UNITS = setOf("qepik", "qepiy", "gepik", "kepik", "cent", "cen
  */
 private fun takeAmount(words: MutableList<Word>, language: SpokenLanguage): Money? {
     val numbers = numberRuns(words, language)
-    val at = numbers.indexOfFirst { words.getOrNull(it.last + 1)?.isOneOf(CURRENCY) == true }.takeIf { it >= 0 }
+    val said = numbers.indexOfFirst { words.getOrNull(it.last + 1)?.isOneOf(CURRENCY) == true }.takeIf { it >= 0 }
         ?: numbers.indexOfFirst { it.digits }.takeIf { it >= 0 }
         ?: 0
+    // In "5 tam onda 4 manat" the manat follows the 4, but the amount starts at the 5.
+    val at = if (said > 0 && words.subList(numbers[said - 1].last + 1, numbers[said].first).map { it.folded }.let { between ->
+            between.firstOrNull() == "tam" && between.all { it in FRACTION_WORDS }
+        }
+    ) said - 1 else said
     val first = numbers.getOrNull(at) ?: return null
     var end = first.last
     var minor = 0L
     var major = first.value
     val decimal = first.decimal
+    fun said(i: Int, vararg forms: String) = words.getOrNull(i)?.folded in forms
+    val fraction = if (decimal == null && said(end + 1, "tam")) numbers.getOrNull(at + 1)?.takeIf { it.decimal == null } else null
     if (decimal != null) {
         major = decimal.first
         minor = decimal.second
+    } else if (said(end + 1, *MINOR_UNITS.toTypedArray()) && first.value in 1..99) {
+        // "50 qəpik" alone is half a manat.
+        major = 0
+        minor = first.value
+    } else if (fraction != null && fraction.first in end + 2..end + 3) {
+        // "5 tam onda 4" is 5.40 and "2 tam yüzdə 15" is 2.15; "5 tam 45", without either, reads as written.
+        val tenths = said(end + 2, "onda")
+        val hundredths = said(end + 2, "yuzde")
+        minor = when {
+            tenths && fraction.value in 0..9 -> fraction.value * 10
+            fraction.value in 0..9 && !hundredths && fraction.first == end + 2 -> fraction.value * 10
+            else -> fraction.value.coerceAtMost(99)
+        }
+        end = fraction.last
+    } else if (said(end + 1, "yarim") || said(end + 1, *CURRENCY.toTypedArray()) && said(end + 2, "yarim")) {
+        // "beş yarım" and "beş manat yarım" are 5.50.
+        minor = 50
+        end += if (said(end + 1, "yarim")) 1 else 2
     } else {
         // "15 manat 40 qəpik", "15 manat 40", "fifteen forty": the second number is the qəpik.
         var next = end + 1
@@ -212,7 +280,7 @@ private const val HUNDRED = 100L
 private const val THOUSAND = 1000L
 
 private val EN_NUMBERS = mapOf(
-    "one" to 1L, "two" to 2L, "three" to 3L, "four" to 4L, "five" to 5L, "six" to 6L, "seven" to 7L, "eight" to 8L, "nine" to 9L,
+    "zero" to 0L, "one" to 1L, "two" to 2L, "three" to 3L, "four" to 4L, "five" to 5L, "six" to 6L, "seven" to 7L, "eight" to 8L, "nine" to 9L,
     "ten" to 10L, "eleven" to 11L, "twelve" to 12L, "thirteen" to 13L, "fourteen" to 14L, "fifteen" to 15L, "sixteen" to 16L,
     "seventeen" to 17L, "eighteen" to 18L, "nineteen" to 19L, "twenty" to 20L, "thirty" to 30L, "forty" to 40L, "fifty" to 50L,
     "sixty" to 60L, "seventy" to 70L, "eighty" to 80L, "ninety" to 90L, "hundred" to HUNDRED, "thousand" to THOUSAND,
@@ -220,7 +288,7 @@ private val EN_NUMBERS = mapOf(
 
 private val AZ_NUMBERS = mapOf(
     "bir" to 1L, "iki" to 2L, "uc" to 3L, "dord" to 4L, "bes" to 5L, "alti" to 6L, "yeddi" to 7L, "sekkiz" to 8L, "doqquz" to 9L,
-    "on" to 10L, "iyirmi" to 20L, "otuz" to 30L, "qirx" to 40L, "elli" to 50L, "altmis" to 60L, "yetmis" to 70L, "seksen" to 80L,
+    "sifir" to 0L, "on" to 10L, "iyirmi" to 20L, "otuz" to 30L, "qirx" to 40L, "elli" to 50L, "altmis" to 60L, "yetmis" to 70L, "seksen" to 80L,
     "doxsan" to 90L, "yuz" to HUNDRED, "min" to THOUSAND,
 )
 
@@ -233,9 +301,13 @@ private fun takeDay(words: MutableList<Word>): Int? {
     return if (words.removeAt(index).isOneOf(YESTERDAY)) 1 else 0
 }
 
-private val INCOME_WORDS = setOf("income", "salary", "paycheck", "received", "earned", "refund", "cashback", "gelir", "maas", "medaxil", "emekhaqqi")
+private val INCOME_WORDS = setOf(
+    "income", "salary", "paycheck", "received", "earned", "refund", "cashback",
+    "gelir", "maas", "medaxil", "emekhaqqi", "qazandim", "qazanc", "kesbek", "daxilolma",
+)
 private val ME_WORDS = setOf("me", "myself", "mene", "menim", "ozume", "ozum")
-private val CASH_WORDS = setOf("cash", "nagd", "nagdi")
+// Recognisers write nağd as nəğd or nəqd too.
+private val CASH_WORDS = setOf("cash", "nagd", "nagdi", "negd", "neqd", "naqd", "nagt", "nalichni")
 private val CARD_WORDS = setOf("card", "kart", "kartla", "kartdan")
 
 /** "Cash" or "kartla", when no account was named: the first account of that kind. */
@@ -295,8 +367,70 @@ private fun Word.fit(part: String): Int = when {
     folded == part -> EXACT
     stem(folded) == stem(part) -> INFLECTED
     azerbaijani && part.length >= 3 && inflects(folded, part) -> INFLECTED
-    isNear(part) -> NEAR
+    isNear(part) || soundsLike(part) -> NEAR
     else -> NO_MATCH
+}
+
+/**
+ * An English name written the way it sounds in Azerbaijani, as an Azerbaijani recogniser writes it: lanç is Lunch,
+ * şoppinq Shopping, qroseri Groceries. Compared by consonants, every run of vowels alike, with endings allowed after it.
+ * Short names are left out, where too much would sound alike.
+ */
+private fun Word.soundsLike(part: String): Boolean {
+    if (!azerbaijani || part.length < SOUND_WORD) return false
+    val name = soundOfName(stem(part))
+    if (name.count { it != '*' } < SOUND_CONSONANTS) return false
+    return (lower.length downTo 1).any { cut ->
+        (cut == lower.length || isEndings(fold(lower.substring(cut)))) && soundOfHeard(lower.substring(0, cut)) == name
+    }
+}
+
+private const val SOUND_WORD = 4
+private const val SOUND_CONSONANTS = 3
+
+/** How a name written in English sounds: ch and sh as one sound, a soft c as s, a hard one as k. */
+private fun soundOfName(part: String): String {
+    val s = part.replace("tch", "C").replace("ch", "C").replace("sh", "S").replace("ph", "f").replace("th", "t")
+        .replace("ck", "k").replace("qu", "kv").replace("x", "ks").replace("w", "v")
+    val out = StringBuilder()
+    s.forEachIndexed { i, ch ->
+        out.append(
+            when {
+                ch == 'c' -> if (s.getOrNull(i + 1) in setOf('e', 'i', 'y')) 's' else 'k'
+                ch == 'j' -> 'J'
+                else -> ch
+            },
+        )
+    }
+    return skeleton(out.toString())
+}
+
+/** How a word written in Azerbaijani sounds, in the same letters as [soundOfName]. */
+private fun soundOfHeard(word: String): String = skeleton(
+    word.map {
+        when (it) {
+            'ç' -> 'C'
+            'ş' -> 'S'
+            'c', 'j' -> 'J'
+            'x' -> 'h'
+            'ğ' -> 'g'
+            else -> it
+        }
+    }.joinToString("").let(::fold),
+)
+
+/** Consonants as they sound, g, k and q alike, each run of vowels one mark, and a letter written twice once. */
+private fun skeleton(word: String): String {
+    val out = StringBuilder()
+    word.forEachIndexed { i, ch ->
+        val sound = when {
+            ch in "aeiou" || ch == 'y' && i > 0 -> '*'
+            ch == 'g' || ch == 'q' -> 'k'
+            else -> ch
+        }
+        if (out.lastOrNull() != sound) out.append(sound)
+    }
+    return out.toString()
 }
 
 private fun Word.fit(part: String, translate: Boolean): Int {
@@ -341,7 +475,9 @@ private fun editDistance(a: String, b: String): Int {
  * one called Ərzaq. Plain words only: no shop or person is named here.
  */
 private val SAME_THING = listOf(
-    setOf("groceries", "grocery", "erzaq"),
+    // Alış-veriş is shopping, and for most people the groceries: what was bought where, or what's used most, decides.
+    setOf("groceries", "grocery", "erzaq", "alisveris", "market", "supermarket", "dukan"),
+    setOf("food", "yemek", "qida"),
     setOf("fuel", "petrol", "benzin", "yanacaq"),
     setOf("car", "masin", "avtomobil"),
     setOf("motorbike", "motorcycle", "moto", "motosiklet"),
@@ -401,6 +537,9 @@ private val SAME_THING = listOf(
     setOf("family", "aile"),
 )
 
+/** Words written as one that a recogniser may split in two. */
+private val COMPOUNDS: Set<String> = setOf("alisveris", "emekhaqqi", "supermarket")
+
 private val OTHER_WORDS: Map<String, Set<String>> = buildMap<String, MutableSet<String>> {
     for (group in SAME_THING) for (word in group) getOrPut(word) { mutableSetOf() } += group - word
 }
@@ -411,7 +550,7 @@ private fun otherWords(part: String): Set<String> = OTHER_WORDS[part] ?: OTHER_W
 private val FILLER = setOf("and", "ve", "the", "of")
 
 private fun partsOf(name: String): List<String> =
-    fold(name.lowercase(Locale.ROOT)).split(Regex("""[^\p{L}\d]+""")).filter { it.isNotEmpty() && it !in FILLER }
+    joinCompounds(fold(name.lowercase(Locale.ROOT)).split(Regex("""[^\p{L}\d]+""")).filter { it.isNotEmpty() && it !in FILLER })
 
 /** Where a name was said: the item's place in its list, the words it covers, how well they fit, and whether all of it was said. */
 private class Found<T>(val item: T, val index: Int, val start: Int, val length: Int, val fit: Int, val whole: Boolean) {
@@ -460,18 +599,21 @@ private fun MutableList<Word>.takeOut(found: Found<*>) = repeat(found.length) { 
  * in the list. Its words are taken out, so the same word can't name two things.
  */
 private fun <T> takeBest(words: MutableList<Word>, items: List<T>, name: (T) -> String): T? {
-    val best = find(words, items, translate = false, partial = false, name).withoutWeaker()
-        .maxWithOrNull(compareBy<Found<T>>({ it.length }, { it.fit }, { -it.index })) ?: return null
+    val best = bestSaid(words, items, name) ?: return null
     words.takeOut(best)
     return best.item
 }
+
+private fun <T> bestSaid(words: List<Word>, items: List<T>, name: (T) -> String): Found<T>? =
+    find(words, items, translate = false, partial = false, name).withoutWeaker()
+        .maxWithOrNull(compareBy<Found<T>>({ it.length }, { it.fit }, { -it.index }))
 
 /**
  * The category said. A sub-category said with its parent wins, so "motorbike fuel" is Fuel under Motorbike even when Car has
  * a Fuel too. Otherwise the one that covers the most words, a whole name said rather than translated or a letter off, a main
  * category over a sub-category of another, and then the one used most.
  */
-private fun takeCategory(words: MutableList<Word>, categories: List<Category>, use: Map<Long, Int>): Category? {
+private fun takeCategory(words: MutableList<Word>, categories: List<Category>, use: Map<Long, Int>, prefer: Set<Long> = emptySet()): Category? {
     val said = find(words, categories, translate = true, partial = true) { it.name }.withoutWeaker()
 
     class Choice(val found: Found<Category>, val parent: Found<Category>?) {
@@ -485,7 +627,17 @@ private fun takeCategory(words: MutableList<Word>, categories: List<Category>, u
     }
     val best = said
         .map { f -> Choice(f, f.item.parentId?.let { id -> said.firstOrNull { it.item.id == id && !it.overlaps(f) } }) }
-        .maxWithOrNull(compareBy<Choice>({ it.covers }, { it.level }, { it.rank }, { use[it.found.item.id] ?: 0 }, { -it.found.index }))
+        .maxWithOrNull(
+            compareBy<Choice>(
+                { it.covers },
+                { it.level },
+                // Said alike, as alış-veriş can be Groceries or Shopping, the one the shop said is filed as wins.
+                { it.found.item.id in prefer || it.found.item.parentId in prefer },
+                { it.rank },
+                { use[it.found.item.id] ?: 0 },
+                { -it.found.index },
+            ),
+        )
         ?: return null
     listOfNotNull(best.found, best.parent).sortedByDescending { it.start }.forEach { words.takeOut(it) }
     return best.found.item
@@ -499,19 +651,21 @@ private val EN_PLACE_WORDS = setOf("at", "from", "in")
 private val STOP_WORDS = setOf(
     "for", "from", "at", "in", "on", "to", "the", "a", "an", "my", "with", "by", "paid", "spent", "bought", "buy", "pay", "and",
     "ucun", "ile", "men", "bu", "bir", "ve", "odedim", "aldim", "xercledim",
+    // What a sentence says to do, and places that are never a shop's name: "hesabımdan" is from my account.
+    "xerc", "elave", "et", "yaz", "qeyd", "odenis", "verdim", "hesab", "hesabim", "magaza", "dukan", "pul", "pulu",
 ) + CURRENCY + MINOR_UNITS + CASH_WORDS + CARD_WORDS + ME_WORDS + INCOME_WORDS
 
 /**
  * A shop not met before: the word after "at" or "from" in English, or a word with an Azerbaijani "from" or "at" ending,
  * like Woltdan. Without either, nothing is guessed.
  */
-private fun newMerchant(words: List<Word>, language: SpokenLanguage): String? {
+private fun newMerchant(words: List<Word>, language: SpokenLanguage, things: Set<String>): String? {
     val word = when (language) {
-        SpokenLanguage.ENGLISH -> words.zipWithNext().firstOrNull { (a, b) -> a.folded in EN_PLACE_WORDS && b.folded !in STOP_WORDS && b.folded.length >= 2 }?.second?.lower
+        SpokenLanguage.ENGLISH -> words.zipWithNext().firstOrNull { (a, b) -> a.folded in EN_PLACE_WORDS && b.folded !in STOP_WORDS && stem(b.folded) !in things && b.folded.length >= 2 }?.second?.lower
         SpokenLanguage.AZERBAIJANI -> words.firstNotNullOfOrNull { w ->
             listOf("dan", "den", "da", "de").firstOrNull { w.folded.endsWith(it) && w.folded.length - it.length >= 3 }
                 ?.let { ending -> w.lower.dropLast(ending.length) }
-                ?.takeIf { fold(it) !in STOP_WORDS }
+                ?.takeIf { fold(it) !in STOP_WORDS && fold(it) !in things }
         }
     } ?: return null
     return word.capitalised(language)

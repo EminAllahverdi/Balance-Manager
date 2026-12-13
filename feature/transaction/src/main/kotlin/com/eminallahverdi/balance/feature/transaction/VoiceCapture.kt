@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -60,6 +61,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.eminallahverdi.balance.core.data.CatalogRepository
 import com.eminallahverdi.balance.core.datastore.UserPreferencesRepository
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
@@ -68,8 +70,11 @@ import com.eminallahverdi.balance.core.model.SpokenLanguage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Where listening stands. Each problem says what to do about it. */
@@ -85,8 +90,18 @@ enum class Listening(@StringRes val message: Int?) {
 }
 
 @HiltViewModel
-class VoiceViewModel @Inject constructor(private val prefs: UserPreferencesRepository) : ViewModel() {
+class VoiceViewModel @Inject constructor(private val prefs: UserPreferencesRepository, catalog: CatalogRepository) : ViewModel() {
     private val _language = MutableStateFlow<SpokenLanguage?>(null)
+
+    /** The user's own names, which the recogniser is asked to lean towards, so Bravo isn't heard as bravo or brava. */
+    val hints: StateFlow<List<String>> = combine(catalog.categories, catalog.people, catalog.accounts, catalog.merchants) { categories, people, accounts, merchants ->
+        (
+            categories.filterNot { it.isArchived }.map { it.name } +
+                people.filterNot { it.isArchived }.map { it.name } +
+                accounts.filterNot { it.isArchived }.map { it.name } +
+                merchants.sortedByDescending { it.useCount }.take(HINTED_MERCHANTS).map { it.name }
+            ).distinct()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Null until the saved choice is read, so listening never starts in the wrong language. */
     val language: StateFlow<SpokenLanguage?> = _language.asStateFlow()
@@ -96,6 +111,10 @@ class VoiceViewModel @Inject constructor(private val prefs: UserPreferencesRepos
             val tag = prefs.current().voiceLanguage
             _language.value = SpokenLanguage.entries.firstOrNull { it.tag == tag } ?: SpokenLanguage.ENGLISH
         }
+    }
+
+    private companion object {
+        const val HINTED_MERCHANTS = 60
     }
 
     fun choose(language: SpokenLanguage) {
@@ -110,13 +129,14 @@ class VoiceViewModel @Inject constructor(private val prefs: UserPreferencesRepos
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VoiceCaptureRoute(onHeard: (String, SpokenLanguage) -> Unit, onType: () -> Unit, onClose: () -> Unit, viewModel: VoiceViewModel = hiltViewModel()) {
+fun VoiceCaptureRoute(onHeard: (heard: String, SpokenLanguage) -> Unit, onType: () -> Unit, onClose: () -> Unit, viewModel: VoiceViewModel = hiltViewModel()) {
     val language = viewModel.language.collectAsStateWithLifecycle().value ?: return
     val context = LocalContext.current
     val c = BtTheme.colors
     var status by remember { mutableStateOf(Listening.STARTING) }
     var heard by remember { mutableStateOf("") }
     val heardNow by rememberUpdatedState(onHeard)
+    val hints by viewModel.hints.collectAsStateWithLifecycle()
     val listener = remember {
         SpeechListener(
             context,
@@ -134,7 +154,7 @@ fun VoiceCaptureRoute(onHeard: (String, SpokenLanguage) -> Unit, onType: () -> U
         status = when {
             !SpeechRecognizer.isRecognitionAvailable(context) -> Listening.UNAVAILABLE
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> Listening.NO_PERMISSION
-            else -> Listening.LISTENING.also { listener.start(language) }
+            else -> Listening.LISTENING.also { listener.start(language, hints) }
         }
     }
     val askForMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -231,13 +251,14 @@ private fun MicButton(listening: Boolean, onClick: () -> Unit) {
 private class SpeechListener(
     private val context: Context,
     private val onPartial: (String) -> Unit,
+    /** Every guess, one a line, surest first. */
     private val onFinal: (String?, SpokenLanguage) -> Unit,
     private val onError: (Listening) -> Unit,
 ) {
     private var recognizer: SpeechRecognizer? = null
     private var lastPartial: String? = null
 
-    fun start(language: SpokenLanguage) {
+    fun start(language: SpokenLanguage, hints: List<String>) {
         stop()
         lastPartial = null
         val created = SpeechRecognizer.createSpeechRecognizer(context)
@@ -246,7 +267,8 @@ private class SpeechListener(
                 results.firstResult()?.takeIf { it.isNotBlank() }?.let { lastPartial = it; onPartial(it) }
             }
 
-            override fun onResults(results: Bundle?) = onFinal(results.firstResult() ?: lastPartial, language)
+            override fun onResults(results: Bundle?) =
+                onFinal(results.allResults()?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: lastPartial, language)
 
             override fun onError(error: Int) {
                 // Stopped early with something heard: use it rather than lose it.
@@ -270,14 +292,18 @@ private class SpeechListener(
             override fun onEndOfSpeech() = Unit
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
-        created.startListening(
-            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)
-                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName),
-        )
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            // Several guesses: the one that names the most of what the user has is used (parseBestSpokenEntry).
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, GUESSES)
+            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+        // Android 13 on: the user's names, for a recogniser that leans towards them. One that can't, ignores them.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hints.isNotEmpty()) {
+            intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(hints))
+        }
+        created.startListening(intent)
         recognizer = created
     }
 
@@ -291,5 +317,11 @@ private class SpeechListener(
         recognizer = null
     }
 
-    private fun Bundle?.firstResult(): String? = this?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+    private fun Bundle?.allResults(): List<String>? = this?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+
+    private fun Bundle?.firstResult(): String? = allResults()?.firstOrNull()
+
+    private companion object {
+        const val GUESSES = 5
+    }
 }

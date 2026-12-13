@@ -21,7 +21,7 @@ The files in `core/model` that hold the trickiest rules:
 
 - `BankAlert.kt`: reading a bank notification into an amount, shop, card and kind, and why one isn't read. Its word lists cover English, Azerbaijani and Russian, and know no bank by name.
 - `EntryGuess.kt` and `GuessFromHistory.kt`: filling in a pending entry from what the user usually did at that shop, payments like it by amount and time of day, recurring payments and category hints, with the reason shown; and which payments repeat. They read `paid_at`, when the money moved.
-- `SpokenEntry.kt`: reading a spoken sentence in English or Azerbaijani against the user's own names, endings included (yanacağa, çörəyə).
+- `SpokenEntry.kt`: reading a spoken sentence in English or Azerbaijani against the user's own names, endings included (yanacağa, çörəyə), English names written as they sound (lanç), and amounts with tam and yarım. `parseBestSpokenEntry` takes every guess the recogniser offers and keeps the one that names the most, so ask the recogniser for several.
 - `Receipts.kt`: finding items in a receipt's recognised text, including digits text recognition tends to miss.
 - `LoanMath.kt`, `LoanSchedule.kt`, `Debts.kt`, `DebtEntry.kt`: loans as banks work them out, a last payment worked out from the amount and rate, each loan's payments matched to the entries that paid them, debts, bills paid for others, and paying back the oldest first.
 - `Insights.kt`, `Reports.kt`, `GroceryReport.kt`: the reports' figures, the spending pace among them.

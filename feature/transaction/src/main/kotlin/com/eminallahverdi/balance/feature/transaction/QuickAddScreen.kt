@@ -2,9 +2,11 @@ package com.eminallahverdi.balance.feature.transaction
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,9 +72,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -162,7 +166,7 @@ fun QuickAddRoute(onClose: () -> Unit, onVoice: (() -> Unit)? = null, viewModel:
         val tabbedHeight = (LocalConfiguration.current.screenHeightDp * (if (state.pending != null) BANK_SHEET_SHARE else TABBED_SHEET_SHARE)).dp
         Column(Modifier.fillMaxWidth().then(if (tabbed) Modifier.height(tabbedHeight) else Modifier.animateContentSize()).navigationBarsPadding().imePadding()) {
             if (state.editing != null) EditHeader(onDelete = { confirmDelete = true })
-            state.heard?.let { HeardLine(it) }
+            state.heard?.let { HeardLine(it, copyable = state.heardGuesses.takeIf { state.isDev }) }
             when (state.step) {
                 QuickAddStep.CATEGORY -> CategoryStep(state, viewModel, onVoice.takeIf { state.editing == null && state.pending == null && state.payment == null }, Modifier.weight(1f, fill = tabbed))
                 QuickAddStep.ENTRY -> EntryStep(state, viewModel, onOpenCalendar = { showCalendar = true }, Modifier.weight(1f, fill = tabbed), fill = tabbed)
@@ -211,11 +215,16 @@ private fun EditHeader(onDelete: () -> Unit) {
 }
 
 /** The sentence a spoken entry came from, so a wrong guess is easy to see and put right. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HeardLine(text: String) {
+private fun HeardLine(text: String, copyable: List<String>?) {
     val c = BtTheme.colors
+    val clipboard = LocalClipboardManager.current
     Row(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth().clip(BtShapes.md).background(c.bgSurfaceRaised).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth().clip(BtShapes.md).background(c.bgSurfaceRaised)
+            // Dev only: holding it copies every guess the recogniser made, to show what it misread.
+            .then(if (copyable != null) Modifier.combinedClickable(onClick = {}, onLongClick = { clipboard.setText(AnnotatedString(copyable.joinToString("\n"))) }) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

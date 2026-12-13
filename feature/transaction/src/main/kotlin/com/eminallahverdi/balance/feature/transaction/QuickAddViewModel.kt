@@ -21,6 +21,7 @@ import com.eminallahverdi.balance.core.model.DebtBalance
 import com.eminallahverdi.balance.core.model.DebtDirection
 import com.eminallahverdi.balance.core.model.DebtType
 import com.eminallahverdi.balance.core.model.Merchant
+import com.eminallahverdi.balance.core.model.AppEnvironment
 import com.eminallahverdi.balance.core.model.Money
 import com.eminallahverdi.balance.core.model.OwedTo
 import com.eminallahverdi.balance.core.model.PendingEntry
@@ -37,7 +38,7 @@ import com.eminallahverdi.balance.core.model.caseKey
 import com.eminallahverdi.balance.core.model.monthlyFor
 import com.eminallahverdi.balance.core.model.namesIn
 import com.eminallahverdi.balance.core.model.owedByPerson
-import com.eminallahverdi.balance.core.model.parseSpokenEntry
+import com.eminallahverdi.balance.core.model.parseBestSpokenEntry
 import com.eminallahverdi.balance.core.model.payBack
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
@@ -115,6 +116,10 @@ data class QuickAddUiState(
     val spoken: SpokenEntry? = null,
     /** The sentence as it was heard, shown so the user can see what was understood. */
     val heard: String? = null,
+    /** Every guess the recogniser made, the one used among them. Dev builds copy them on a long press, to see what it misread. */
+    val heardGuesses: List<String> = emptyList(),
+    /** Whether this is the Dev build, where the guesses can be copied. */
+    val isDev: Boolean = false,
     /** On the Debt tab: what it's making, once one of its kinds is picked. */
     val debt: QuickDebt? = null,
     /** Bank loans still running, offered by name when their category is picked. */
@@ -217,10 +222,11 @@ class QuickAddViewModel @Inject constructor(
     private val bankAlerts: BankAlertRepository,
     private val prefs: UserPreferencesRepository,
     private val debtRepository: DebtRepository,
+    environment: AppEnvironment,
     savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(QuickAddUiState())
+    private val _state = MutableStateFlow(QuickAddUiState(isDev = environment == AppEnvironment.DEV))
     val state: StateFlow<QuickAddUiState> = _state.asStateFlow()
 
     init {
@@ -346,13 +352,18 @@ class QuickAddViewModel @Inject constructor(
         }
     }
 
-    /** A sentence the user said. What it named is filled in, the rest as usual, and nothing is saved until they press Save. */
-    private suspend fun loadFromSpeech(text: String, language: SpokenLanguage): SpokenEntry {
+    /**
+     * A sentence the user said, as the recogniser's guesses, one a line, surest first. The one that names the most is used:
+     * what it named is filled in, the rest as usual, and nothing is saved until they press Save.
+     */
+    private suspend fun loadFromSpeech(heard: String, language: SpokenLanguage): SpokenEntry? {
         val categories = catalog.categories.first()
         val debts = debtRepository.debts.first()
         val debtNames = debts.flatMap { namesIn(it.debt.counterparty) }.distinctBy { it.caseKey() }
         val names = SpokenNames(categories, catalog.people.first(), catalog.accounts.first(), catalog.merchants.first(), transactions.categoryUse(), debtNames)
-        val spoken = parseSpokenEntry(text, names, language)
+        val guesses = heard.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val (text, spoken) = parseBestSpokenEntry(guesses, names, language) ?: return null
+        _state.update { it.copy(heardGuesses = guesses) }
         val category = categories.firstOrNull { it.id == spoken.categoryId }
         spoken.debt?.let { type ->
             // Paying back needs someone with a debt open; anyone else leaves the Debt tab open to pick them.
