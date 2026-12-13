@@ -45,6 +45,14 @@ import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material.icons.rounded.LocalAtm
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.BusinessCenter
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -87,6 +95,14 @@ object BtIcons {
         "account_balance_wallet" to Icons.Rounded.AccountBalanceWallet,
         "credit_card" to Icons.Rounded.CreditCard,
         "savings" to Icons.Rounded.Savings,
+        "local_atm" to Icons.Rounded.LocalAtm,
+        "currency_exchange" to Icons.Rounded.CurrencyExchange,
+        "business_center" to Icons.Rounded.BusinessCenter,
+        "home" to Icons.Rounded.Home,
+        "lock" to Icons.Rounded.Lock,
+        "diamond" to Icons.Rounded.Diamond,
+        "child_care" to Icons.Rounded.ChildCare,
+        "trending_up" to Icons.AutoMirrored.Rounded.TrendingUp,
         "handshake" to Icons.Rounded.Handshake,
         "event_repeat" to Icons.Rounded.EventRepeat,
         "event_available" to Icons.Rounded.EventAvailable,

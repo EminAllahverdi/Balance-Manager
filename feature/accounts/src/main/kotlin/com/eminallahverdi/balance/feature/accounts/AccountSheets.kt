@@ -61,7 +61,11 @@ import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
 import com.eminallahverdi.balance.core.designsystem.theme.CategoryPalette
 import com.eminallahverdi.balance.core.model.AccountType
 
-private val ACCOUNT_ICONS = listOf("credit_card", "payments", "account_balance_wallet", "account_balance", "savings")
+private val ACCOUNT_ICONS = listOf(
+    "credit_card", "payments", "account_balance_wallet", "account_balance", "savings", "local_atm", "currency_exchange",
+    "trending_up", "business_center", "smartphone", "card_giftcard", "home", "lock", "diamond", "child_care", "school",
+    "directions_car", "flight",
+)
 private const val CARD_DIGITS = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
