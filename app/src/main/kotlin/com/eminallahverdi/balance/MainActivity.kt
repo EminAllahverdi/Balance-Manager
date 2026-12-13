@@ -2,6 +2,7 @@ package com.eminallahverdi.balance
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,6 +26,11 @@ import kotlinx.coroutines.launch
 class MainActivity : FragmentActivity() {
     // Starts in the language picked in Settings, so nothing shows in the phone's first.
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
+
+    // A language picked while the app is open reaches sheets and dialogs too, which read their texts from here.
+    private val languageResources = Language.ActivityResources()
+
+    override fun getResources(): Resources = baseContext?.let { languageResources.of(it, super.getResources()) } ?: super.getResources()
 
     @Inject lateinit var prefs: UserPreferencesRepository
     @Inject lateinit var appLock: AppLock

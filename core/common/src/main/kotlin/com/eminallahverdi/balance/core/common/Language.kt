@@ -67,6 +67,30 @@ object Language {
     /** [base] speaking the language picked, for an application's or activity's base context. */
     fun wrap(base: Context): Context = base.createConfigurationContext(configured(base.resources.configuration))
 
+    /**
+     * An activity's resources in the language picked now, for its getResources. A bottom sheet or a dialog is a window of
+     * its own, which reads its texts from the activity, not from the screen under it: without this, one opened after the
+     * language was changed in Settings would speak the language the activity started in.
+     */
+    class ActivityResources {
+        private var made: Resources? = null
+        private var madeIn: Locale? = null
+        private var madeFrom: Configuration? = null
+
+        /** [started] are the activity's own resources, [base] its base context. Asked for often, so the last one is kept. */
+        fun of(base: Context, started: Resources): Resources {
+            val picked = locale
+            if (started.configuration.locales[0] == picked) return started
+            val kept = made
+            if (kept != null && madeIn == picked && madeFrom?.diff(started.configuration) == 0) return kept
+            return base.createConfigurationContext(configured(started.configuration)).resources.also {
+                made = it
+                madeIn = picked
+                madeFrom = Configuration(started.configuration)
+            }
+        }
+    }
+
     /** [configuration] with the language picked. */
     fun configured(configuration: Configuration): Configuration {
         // Read outside apply, where `locale` would be the configuration's own, the language it already had.
