@@ -1309,6 +1309,102 @@
    "h": 844,
    "page": "confirm",
    "title": "3 · Tapping the circle changes who, without opening Edit"
+  },
+  "PropPeopleRow.dc.html": {
+   "x": 0,
+   "y": 6120,
+   "w": 390,
+   "h": 844,
+   "page": "home",
+   "title": "One row: four fit as today, the rest a swipe away"
+  },
+  "PropPeopleGrid.dc.html": {
+   "x": 470,
+   "y": 6120,
+   "w": 390,
+   "h": 844,
+   "page": "home",
+   "title": "Or a grid of four that pages, like the accounts"
+  },
+  "PropPeopleSetting.dc.html": {
+   "x": 940,
+   "y": 6120,
+   "w": 390,
+   "h": 844,
+   "page": "home",
+   "title": "Picked in Settings, People on Home"
+  },
+  "PropDiscardPlus.dc.html": {
+   "x": 0,
+   "y": 7344,
+   "w": 390,
+   "h": 844,
+   "page": "adding",
+   "title": "+ with an amount typed, swiped down by mistake"
+  },
+  "PropDiscardRecurring.dc.html": {
+   "x": 470,
+   "y": 7344,
+   "w": 390,
+   "h": 844,
+   "page": "adding",
+   "title": "The same for a new recurring payment"
+  },
+  "PropSubPlus.dc.html": {
+   "x": 0,
+   "y": 8568,
+   "w": 390,
+   "h": 844,
+   "page": "adding",
+   "title": "A + after the sub-categories"
+  },
+  "PropSubType.dc.html": {
+   "x": 470,
+   "y": 8568,
+   "w": 390,
+   "h": 844,
+   "page": "adding",
+   "title": "Its name in the text bar, as a merchant is typed"
+  },
+  "PropSubNone.dc.html": {
+   "x": 940,
+   "y": 8568,
+   "w": 390,
+   "h": 844,
+   "page": "adding",
+   "title": "A category with none yet offers the first"
+  },
+  "PropEditSheet.dc.html": {
+   "x": 940,
+   "y": 8568,
+   "w": 390,
+   "h": 844,
+   "page": "home",
+   "title": "It opens the Home sheet"
+  },
+  "PropNameFade.dc.html": {
+   "x": 0,
+   "y": 7344,
+   "w": 390,
+   "h": 844,
+   "page": "home",
+   "title": "A name too long for its card fades out at the edge"
+  },
+  "PropEditTop.dc.html": {
+   "x": 0,
+   "y": 8568,
+   "w": 390,
+   "h": 844,
+   "page": "home",
+   "title": "The eye on the balance card, Settings alone at the top"
+  },
+  "PropEditPill.dc.html": {
+   "x": 470,
+   "y": 8568,
+   "w": 390,
+   "h": 844,
+   "page": "home",
+   "title": "Edit Home, an outlined pill at the end of Home"
   }
  },
  "createdOnFiles": {
@@ -1360,7 +1456,17 @@
   "propRemoveCat",
   "propReorder",
   "propRing",
-  "propSpent"
+  "propSpent",
+  "propPeopleRow",
+  "propPeopleHow",
+  "propDiscardRow",
+  "propDiscardHow",
+  "propSubRow",
+  "propSubHow",
+  "propNameRow",
+  "propNameHow",
+  "propEditRow",
+  "propEditHow"
  ],
  "notes": {
   "accRow": {
@@ -1802,6 +1908,86 @@
    "page": "confirm",
    "fill": "teal",
    "text": "Shipped in Cibim 1.9.0. Who a payment is for, as a small circle on the corner of the category's tile, on To confirm and in +: their photo with a thin ring in their colour when they have one, otherwise their initial on their colour. It never moves the text, so a long two-line name looks the same. Tapping it opens For whom, to change just that without opening Edit."
+  },
+  "propPeopleRow": {
+   "x": 0,
+   "y": 5860,
+   "text": "Everyone who spent, on Home",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "home"
+  },
+  "propPeopleHow": {
+   "x": 1410,
+   "y": 6120,
+   "w": 380,
+   "page": "home",
+   "fill": "teal",
+   "text": "Everyone who spent that month has a card; before, Home showed only the first four.\n\nOne row (the default): four across the screen. With more than four, the row swipes sideways four at a time, and dots under it say how many pages there are. With four or fewer there are no dots, and they share the row as before.\n\nGrid of four: two by two, with larger amounts, paged the same way, like Accounts on Home.\n\nEither way a tap opens that person's spending, and holding a card lifts it to drag anywhere on its page, across rows in the grid. Picked in Settings (People on Home) or from Edit Home."
+  },
+  "propDiscardRow": {
+   "x": 0,
+   "y": 7084,
+   "text": "Closing with something typed",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "adding"
+  },
+  "propDiscardHow": {
+   "x": 940,
+   "y": 7344,
+   "w": 380,
+   "page": "adding",
+   "fill": "teal",
+   "text": "A sheet with nothing typed still closes the moment it's swiped down, tapped outside or backed out of.\n\nWith something typed, the sheet springs back instead and asks: Discard, or Keep editing. Keep editing is the one under the thumb, so a second accidental tap doesn't lose anything.\n\nEvery sheet where something is typed: + (every tab), recurring and planned payments, loans and debts, accounts, categories and people. Sheets that only pick one thing close as now.\n\nIn Azerbaijani: Bu qeyd silinsin? · Sil · Davam et."
+  },
+  "propSubRow": {
+   "x": 0,
+   "y": 8308,
+   "text": "A new sub-category while adding",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "adding"
+  },
+  "propSubHow": {
+   "x": 1410,
+   "y": 8568,
+   "w": 380,
+   "page": "adding",
+   "fill": "teal",
+   "text": "The + opens the same text bar as a new merchant. Names already under the category show as you type, so the same one isn't added twice; Add puts the new one under the category picked and selects it straight away.\n\nIt takes the category's icon, colour and person, like any new sub-category, and can be changed later in Categories.\n\nA category with no sub-categories shows a + Sub-category chip in their place, so the first can be added the same way.\n\nNothing is added until Save: leaving the entry leaves the category as it was."
+  },
+  "propNameRow": {
+   "x": 0,
+   "y": 7084,
+   "text": "A long name on a person card",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "home"
+  },
+  "propNameHow": {
+   "x": 470,
+   "y": 7344,
+   "w": 380,
+   "page": "home",
+   "fill": "teal",
+   "text": "A name too long for its card fades out at the card's edge instead of ending in …, and the amount stays full size. When the card first shows, the name slides slowly across once, so the whole of it is seen, then rests faded. The page the card opens has it in full.\n\nCards as wide as their names (the amounts shrank until hard to read) and names on two lines (a one-word name broke in the middle) were tried and dropped."
+  },
+  "propEditRow": {
+   "x": 0,
+   "y": 8308,
+   "text": "Changing how Home looks, from Home",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "home"
+  },
+  "propEditHow": {
+   "x": 1410,
+   "y": 8568,
+   "w": 380,
+   "page": "home",
+   "fill": "teal",
+   "text": "The eye sits on the balance card beside the pie-chart button, because everything it hides is on or under that card; the header keeps only Settings.\n\nEdit Home ends Home as an outlined pill, centred under the list with the lime tune icon, so it reads as a control and never as another category. It opens one sheet with both layouts, accounts and people, each One row or Grid of four; a pick shows behind the sheet straight away, and the same choices are in Settings."
   }
  },
  "order": [
@@ -1967,7 +2153,19 @@
   "PropLoanSettings.dc.html",
   "PropWhoConfirm.dc.html",
   "PropWhoPlus.dc.html",
-  "PropWhoSheet.dc.html"
+  "PropWhoSheet.dc.html",
+  "PropPeopleRow.dc.html",
+  "PropPeopleGrid.dc.html",
+  "PropPeopleSetting.dc.html",
+  "PropDiscardPlus.dc.html",
+  "PropDiscardRecurring.dc.html",
+  "PropSubPlus.dc.html",
+  "PropSubType.dc.html",
+  "PropSubNone.dc.html",
+  "PropEditSheet.dc.html",
+  "PropNameFade.dc.html",
+  "PropEditTop.dc.html",
+  "PropEditPill.dc.html"
  ],
  "pages": [
   {

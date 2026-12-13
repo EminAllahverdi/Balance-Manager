@@ -315,7 +315,7 @@ private fun MonthPage(
             }
         }
         if (loaded != null) {
-            item(key = "edit") { EditHomeRow { editingHome = true } }
+            item(key = "edit") { EditHomeButton { editingHome = true } }
         }
     }
 }

@@ -48,7 +48,6 @@
     </plurals>
     <string name="home_left_after_planned">qalır, %1$s planlaşdırılıb</string>
     <string name="home_edit_home">Əsas səhifəni dəyiş</string>
-    <string name="home_edit_home_caption">Hesablar və şəxslər, bir sırada və ya cədvəldə</string>
     <string name="home_layout_title">Əsas səhifə</string>
     <string name="home_layout_accounts">Hesablar</string>
     <string name="home_layout_people">Şəxslər</string>

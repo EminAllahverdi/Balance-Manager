@@ -48,7 +48,6 @@
     </plurals>
     <string name="home_left_after_planned">left after %1$s planned</string>
     <string name="home_edit_home">Edit Home</string>
-    <string name="home_edit_home_caption">Accounts and people, in one row or a grid</string>
     <string name="home_layout_title">Home</string>
     <string name="home_layout_accounts">Accounts</string>
     <string name="home_layout_people">People</string>
