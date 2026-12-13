@@ -138,4 +138,9 @@
     <string name="loans_payment_last">Ödəniş %1$d, sonuncu</string>
     <string name="loans_payment_n_of">Ödəniş %1$d / %2$d</string>
     <string name="loans_remove_loan">Krediti sil</string>
+    <string name="loans_discard_loan_q">Bu kreditdən imtina edilsin?</string>
+    <string name="loans_discard_debt_q">Bu borcdan imtina edilsin?</string>
+    <string name="loans_discard_bill_q">Bu ödənişdən imtina edilsin?</string>
+    <string name="loans_discard_payment_q">Bu ödənişdən imtina edilsin?</string>
+    <string name="loans_discard_changes_q">Dəyişikliklərdən imtina edilsin?</string>
 </resources>

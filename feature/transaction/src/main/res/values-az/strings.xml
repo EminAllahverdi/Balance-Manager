@@ -106,4 +106,6 @@
     <string name="quickadd_they_paid_me_back">Və ya borcu mənə qaytardılar</string>
     <string name="quickadd_loan">Kredit</string>
     <string name="quickadd_loan_payment">%3$s: ödəniş %1$d / %2$d. Ondan sonra %4$s qalır.</string>
+    <string name="quickadd_discard_entry_q">Bu qeyddən imtina edilsin?</string>
+    <string name="quickadd_discard_changes_q">Dəyişikliklərdən imtina edilsin?</string>
 </resources>

@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +31,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.eminallahverdi.balance.core.common.DateLabels
 import com.eminallahverdi.balance.core.common.MoneyFormat
+import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtDatePickerDialog
 import com.eminallahverdi.balance.core.designsystem.component.BtTextField
@@ -53,10 +54,12 @@ internal fun RecurringEditorSheet(draft: RecurringDraft, state: RecurringUiState
     val subCategories = state.subCategoriesOf(draft.categoryId)
     var confirmRemove by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
+    var askDiscard by remember { mutableStateOf(false) }
+    val atOpening = remember { draft }
 
     ModalBottomSheet(
         onDismissRequest = vm::closeEditor,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberEditorSheetState(hasUnsaved = draft != atOpening, onAskToDiscard = { askDiscard = true }),
         containerColor = c.bgSurface,
     ) {
         Column(
@@ -113,6 +116,7 @@ internal fun RecurringEditorSheet(draft: RecurringDraft, state: RecurringUiState
 
     // Outside the sheet: a dialog created inside it takes on the sheet's window and sticks to the bottom edge.
     if (pickDate) BtDatePickerDialog(draft.nextDate, onPick = vm::setDate, onClose = { pickDate = false }, earliest = state.today)
+    if (askDiscard) DiscardDialog(stringResource(if (draft.isNew) R.string.recurring_discard_payment_q else R.string.recurring_discard_changes_q), onKeepEditing = { askDiscard = false }, onDiscard = { askDiscard = false; vm.closeEditor() })
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },

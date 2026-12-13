@@ -101,4 +101,6 @@
         <item quantity="other">Cəmi · %d hesab</item>
     </plurals>
     <string name="accounts_delete_named">%1$s hesabını sil</string>
+    <string name="accounts_discard_account_q">Bu hesabdan imtina edilsin?</string>
+    <string name="accounts_discard_changes_q">Dəyişikliklərdən imtina edilsin?</string>
 </resources>

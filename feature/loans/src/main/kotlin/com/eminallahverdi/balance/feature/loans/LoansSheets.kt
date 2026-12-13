@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +39,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.eminallahverdi.balance.core.common.DateLabels
 import com.eminallahverdi.balance.core.common.MoneyFormat
+import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtDatePickerDialog
 import com.eminallahverdi.balance.core.designsystem.component.BtSwitch
@@ -69,10 +70,11 @@ private val KINDS = DebtKind.entries
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun SheetFrame(onDismiss: () -> Unit, unsaved: Boolean, discardTitle: String, content: @Composable ColumnScope.() -> Unit) {
+    var askDiscard by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberEditorSheetState(hasUnsaved = unsaved, onAskToDiscard = { askDiscard = true }),
         containerColor = BtTheme.colors.bgSurface,
     ) {
         Column(
@@ -81,7 +83,13 @@ private fun SheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.(
             content = content,
         )
     }
+    // Outside the sheet, so it isn't drawn in the sheet's window. Discard drops the sheet at once, the dialog being on top.
+    if (askDiscard) DiscardDialog(discardTitle, onKeepEditing = { askDiscard = false }, onDiscard = { askDiscard = false; onDismiss() })
 }
+
+/** What a sheet held when it opened, to tell whether anything has been changed since. */
+@Composable
+private fun <T> atOpening(value: T): T = remember { value }
 
 @Composable
 internal fun NewEntrySheet(vm: LoansViewModel) {
@@ -170,7 +178,7 @@ internal fun LoanEditorSheet(draft: LoanDraft, state: LoansUiState, vm: LoansVie
             )
         }
     }
-    if (inline) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), content = body) else SheetFrame(vm::closeSheet, body)
+    if (inline) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), content = body) else SheetFrame(vm::closeSheet, unsaved = draft != atOpening(draft), discardTitle = stringResource(if (draft.isNew) R.string.loans_discard_loan_q else R.string.loans_discard_changes_q), content = body)
 
     // Outside the sheet: a dialog created inside it takes on the sheet's window and sticks to the bottom edge.
     if (pickDate) {
@@ -209,7 +217,7 @@ internal fun DebtEditorSheet(draft: DebtDraft, state: LoansUiState, vm: LoansVie
     val names = state.knownNames.filter { it.contains(draft.counterparty.trim(), ignoreCase = true) && !it.equals(draft.counterparty.trim(), ignoreCase = true) }
     var pickDate by remember { mutableStateOf(false) }
 
-    SheetFrame(vm::closeSheet) {
+    SheetFrame(vm::closeSheet, unsaved = draft != atOpening(draft), discardTitle = stringResource(R.string.loans_discard_debt_q)) {
         Text(stringResource(R.string.loans_new_debt), style = BtTheme.type.titleMedium, color = c.textPrimary)
         SegmentedToggle(KINDS.map { stringResource(it.label) }, KINDS.indexOf(draft.kind), { i -> vm.updateDebt { copy(kind = KINDS[i]) } }, Modifier.fillMaxWidth(), fill = true)
         Text(
@@ -285,7 +293,7 @@ internal fun BillEditorSheet(draft: BillDraft, state: LoansUiState, vm: LoansVie
     val names = state.knownNames.filter { it.caseKey() !in named }
     var pickDate by remember { mutableStateOf(false) }
 
-    SheetFrame(vm::closeSheet) {
+    SheetFrame(vm::closeSheet, unsaved = draft != atOpening(draft), discardTitle = stringResource(R.string.loans_discard_bill_q)) {
         EditorTitle(stringResource(R.string.loans_i_paid_for_others)) { CategoryTile("handshake", 0xFF8A94A3) }
         Text(
             stringResource(R.string.loans_bill_explained),
@@ -363,7 +371,7 @@ internal fun PaySheet(draft: PayDraft, state: LoansUiState, vm: LoansViewModel) 
     var confirmRemove by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
 
-    SheetFrame(vm::closeSheet) {
+    SheetFrame(vm::closeSheet, unsaved = draft.amountText != atOpening(draft.amountText), discardTitle = stringResource(R.string.loans_discard_payment_q)) {
         EditorTitle(stringResource(if (iOwe) R.string.loans_pay_back_named else R.string.loans_named_paid_back, first.debt.counterparty), onRemove = if (canRemove) ({ confirmRemove = true }) else null) {
             CategoryTile("handshake", 0xFF8A94A3)
         }
@@ -420,7 +428,7 @@ internal fun RenameSheet(rename: LoansSheet.Rename, state: LoansUiState, vm: Loa
     val count = state.debts.count { it.debt.counterparty.trim().equals(rename.from.trim(), ignoreCase = true) }
     // Someone else already called this: their debts come together, which is how a second spelling is folded in.
     val joining = state.knownNames.firstOrNull { it.equals(rename.text.trim(), ignoreCase = true) && !it.equals(rename.from.trim(), ignoreCase = true) }
-    SheetFrame(vm::closeSheet) {
+    SheetFrame(vm::closeSheet, unsaved = rename.text != atOpening(rename.text), discardTitle = stringResource(R.string.loans_discard_changes_q)) {
         EditorTitle(stringResource(R.string.loans_change_the_name)) { CategoryTile("handshake", 0xFF8A94A3) }
         BtTextField(rename.text, stringResource(R.string.loans_name), vm::updateRename, keyboardOptions = NameKeyboard)
         Text(

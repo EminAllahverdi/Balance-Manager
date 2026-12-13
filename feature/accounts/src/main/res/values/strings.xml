@@ -101,4 +101,6 @@
         <item quantity="other">Total · %d accounts</item>
     </plurals>
     <string name="accounts_delete_named">Delete %1$s</string>
+    <string name="accounts_discard_account_q">Discard this account?</string>
+    <string name="accounts_discard_changes_q">Discard your changes?</string>
 </resources>

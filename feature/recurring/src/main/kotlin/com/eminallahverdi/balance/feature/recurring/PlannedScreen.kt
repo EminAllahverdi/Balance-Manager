@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +51,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eminallahverdi.balance.core.common.DateLabels
 import com.eminallahverdi.balance.core.common.MoneyFormat
+import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
 import com.eminallahverdi.balance.core.designsystem.component.BtCard
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtDatePickerDialog
@@ -212,8 +213,10 @@ private fun PlannedSheet(draft: PlannedDraft, state: PlannedUiState, vm: Planned
     val monthEnd = YearMonth.from(state.today).atEndOfMonth()
     var pickDate by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var askDiscard by remember { mutableStateOf(false) }
+    val atOpening = remember { draft }
 
-    ModalBottomSheet(onDismissRequest = vm::closeEditor, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bgSurface) {
+    ModalBottomSheet(onDismissRequest = vm::closeEditor, sheetState = rememberEditorSheetState(hasUnsaved = draft != atOpening, onAskToDiscard = { askDiscard = true }), containerColor = c.bgSurface) {
         Column(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -261,6 +264,7 @@ private fun PlannedSheet(draft: PlannedDraft, state: PlannedUiState, vm: Planned
 
     // Outside the sheet: a dialog created inside it takes on the sheet's window and sticks to the bottom edge.
     if (pickDate) BtDatePickerDialog(draft.date, onPick = vm::setDate, onClose = { pickDate = false })
+    if (askDiscard) DiscardDialog(stringResource(if (draft.isNew) R.string.recurring_discard_payment_q else R.string.recurring_discard_changes_q), onKeepEditing = { askDiscard = false }, onDiscard = { askDiscard = false; vm.closeEditor() })
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },

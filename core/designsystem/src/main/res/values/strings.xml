@@ -31,4 +31,7 @@
     <string name="ds_reason_like_amount">Like your other payments of about %1$s</string>
     <string name="ds_reason_recurring">Your recurring payment %1$s</string>
     <string name="ds_reason_words">From the words in the notification</string>
+    <string name="ds_discard_text">It isn\'t saved yet. Discarding loses what you typed.</string>
+    <string name="ds_discard">Discard</string>
+    <string name="ds_keep_editing">Keep editing</string>
 </resources>

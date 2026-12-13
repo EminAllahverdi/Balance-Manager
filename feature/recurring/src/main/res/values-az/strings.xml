@@ -66,4 +66,6 @@
         <item quantity="one">ardıcıl %d dəfə</item>
         <item quantity="other">ardıcıl %d dəfə</item>
     </plurals>
+    <string name="recurring_discard_payment_q">Bu ödənişdən imtina edilsin?</string>
+    <string name="recurring_discard_changes_q">Dəyişikliklərdən imtina edilsin?</string>
 </resources>

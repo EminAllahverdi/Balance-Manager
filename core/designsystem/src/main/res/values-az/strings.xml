@@ -31,4 +31,7 @@
     <string name="ds_reason_like_amount">Təxminən %1$s olan digər ödənişləriniz kimi</string>
     <string name="ds_reason_recurring">Müntəzəm ödənişiniz: %1$s</string>
     <string name="ds_reason_words">Bildirişdəki sözlərə görə</string>
+    <string name="ds_discard_text">Hələ yadda saxlanmayıb. İmtina etsəniz, yazdıqlarınız itəcək.</string>
+    <string name="ds_discard">İmtina et</string>
+    <string name="ds_keep_editing">Davam et</string>
 </resources>

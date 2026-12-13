@@ -66,4 +66,7 @@
         <item quantity="one">Move %1$d transaction to %2$s</item>
         <item quantity="other">Move %1$d transactions to %2$s</item>
     </plurals>
+    <string name="catalog_discard_category_q">Discard this category?</string>
+    <string name="catalog_discard_person_q">Discard this person?</string>
+    <string name="catalog_discard_changes_q">Discard your changes?</string>
 </resources>

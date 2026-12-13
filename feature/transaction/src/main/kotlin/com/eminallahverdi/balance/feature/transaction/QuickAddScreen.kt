@@ -57,7 +57,6 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,6 +88,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eminallahverdi.balance.core.common.DateLabels
 import com.eminallahverdi.balance.core.common.MoneyFormat
+import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtIconButton
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
@@ -134,7 +135,9 @@ fun QuickAddRoute(onClose: () -> Unit, onVoice: (() -> Unit)? = null, viewModel:
     if (state.loading) return
 
     val c = BtTheme.colors
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var askDiscard by remember { mutableStateOf(false) }
+    var discarded by remember { mutableStateOf(false) }
+    val sheet = rememberEditorSheetState(hasUnsaved = state.hasUnsaved && !discarded, onAskToDiscard = { askDiscard = true })
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf(false) }
     var showCalendar by remember { mutableStateOf(false) }
@@ -158,7 +161,11 @@ fun QuickAddRoute(onClose: () -> Unit, onVoice: (() -> Unit)? = null, viewModel:
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     ) {
         BackHandler {
-            if (!viewModel.back()) scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
+            when {
+                viewModel.back() -> Unit
+                state.hasUnsaved -> askDiscard = true
+                else -> scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
+            }
         }
         // Every page with the tabs on it is one height, so switching between them never moves the tabs under the thumb. A bank
         // payment's pages are a little taller, all alike, for the line saying where it came from and a bill's share below it.
@@ -185,6 +192,18 @@ fun QuickAddRoute(onClose: () -> Unit, onVoice: (() -> Unit)? = null, viewModel:
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.quickadd_cancel)) } },
         )
     }
+    if (askDiscard) {
+        DiscardDialog(
+            title = stringResource(if (state.editing != null) R.string.quickadd_discard_changes_q else R.string.quickadd_discard_entry_q),
+            summary = discardSummary(state),
+            onKeepEditing = { askDiscard = false },
+            onDiscard = {
+                askDiscard = false
+                discarded = true
+                scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
+            },
+        )
+    }
     if (showCalendar) {
         val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = state.date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
@@ -201,6 +220,14 @@ fun QuickAddRoute(onClose: () -> Unit, onVoice: (() -> Unit)? = null, viewModel:
         ) { DatePicker(state = pickerState) }
     }
 }
+
+/** Which entry the Discard question is about: its amount, shop and category, as far as they're filled in. */
+private fun discardSummary(state: QuickAddUiState): String? =
+    listOfNotNull(
+        state.amount?.let { MoneyFormat.format(it) },
+        state.merchant.takeIf { it.isNotBlank() },
+        state.category?.name,
+    ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
 @Composable
 private fun EditHeader(onDelete: () -> Unit) {

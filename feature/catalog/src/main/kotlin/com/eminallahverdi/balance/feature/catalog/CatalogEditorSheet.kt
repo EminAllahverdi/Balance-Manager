@@ -19,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtTextField
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
@@ -53,9 +54,15 @@ internal fun CatalogEditorSheet(editor: CatalogEditor, state: CatalogUiState, vm
         is CatalogEditor.PersonDraft -> editor.person.name to (!editor.isNew && state.canRemovePerson)
     }
 
+    var askDiscard by remember { mutableStateOf(false) }
+    val atOpening = remember { editor }
+    val isNew = when (editor) {
+        is CatalogEditor.CategoryDraft -> editor.isNew
+        is CatalogEditor.PersonDraft -> editor.isNew
+    }
     ModalBottomSheet(
         onDismissRequest = vm::closeEditor,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberEditorSheetState(hasUnsaved = editor != atOpening, onAskToDiscard = { askDiscard = true }),
         containerColor = BtTheme.colors.bgSurface,
     ) {
         Column(
@@ -73,6 +80,14 @@ internal fun CatalogEditorSheet(editor: CatalogEditor, state: CatalogUiState, vm
         }
     }
 
+    if (askDiscard) {
+        val title = when {
+            !isNew -> R.string.catalog_discard_changes_q
+            editor is CatalogEditor.PersonDraft -> R.string.catalog_discard_person_q
+            else -> R.string.catalog_discard_category_q
+        }
+        DiscardDialog(stringResource(title), onKeepEditing = { askDiscard = false }, onDiscard = { askDiscard = false; vm.closeEditor() })
+    }
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },

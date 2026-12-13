@@ -139,4 +139,9 @@
     <string name="loans_payment_last">Payment %1$d, the last</string>
     <string name="loans_payment_n_of">Payment %1$d of %2$d</string>
     <string name="loans_remove_loan">Remove loan</string>
+    <string name="loans_discard_loan_q">Discard this loan?</string>
+    <string name="loans_discard_debt_q">Discard this debt?</string>
+    <string name="loans_discard_bill_q">Discard this bill?</string>
+    <string name="loans_discard_payment_q">Discard this payment?</string>
+    <string name="loans_discard_changes_q">Discard your changes?</string>
 </resources>

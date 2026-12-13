@@ -76,6 +76,9 @@ data class QuickDebt(val type: DebtType, val who: String = "", val parts: Int? =
     val share: Money? get() = if (shareText.isBlank()) Money.ZERO else Money.parse(shareText)?.takeIf { !it.isNegative }
 }
 
+/** What the user types on an entry: the amount, shop, note and a debt's name and share. */
+data class QuickAddTyped(val amountText: String, val merchant: String, val note: String, val who: String, val shareText: String)
+
 /** A shop used often, and the category it was last filed under. */
 data class FrequentMerchant(val merchant: Merchant, val category: Category)
 
@@ -133,7 +136,14 @@ data class QuickAddUiState(
     /** A bank entry just added from the list while others still wait, named for a few seconds; the sheet stays open for them. */
     val added: PendingItem? = null,
     val saved: Boolean = false,
+    /** What was typed when this entry opened, filled in or not; anything typed since makes closing ask first. */
+    val typedAtStart: QuickAddTyped? = null,
 ) {
+    val typed: QuickAddTyped get() = QuickAddTyped(amountText, merchant, note, debt?.who.orEmpty(), debt?.shareText.orEmpty())
+
+    /** Something was typed and not saved, so swiping the sheet away, tapping outside it or Back asks before losing it. */
+    val hasUnsaved: Boolean get() = !loading && !saved && typedAtStart != null && typed != typedAtStart
+
     /**
      * What the bank sent of this tab's kind, offered on a new entry's grid: the payment just made is usually there already,
      * so it's checked and added rather than typed again.
@@ -279,6 +289,7 @@ class QuickAddViewModel @Inject constructor(
                         )
                     }
                     if (firstLoad) {
+                        _state.update { it.copy(typedAtStart = it.typed) }
                         if (requested != null) pick(requested, fromGrid = false) else _state.value.category?.let { loadUsualMerchants(it) }
                     }
                 }
@@ -454,6 +465,7 @@ class QuickAddViewModel @Inject constructor(
                     debt = null,
                 )
             }
+            _state.update { it.copy(typedAtStart = it.typed) }
             _state.value.category?.let { loadUsualMerchants(it) }
         }
     }
@@ -777,6 +789,7 @@ internal fun QuickAddUiState.freshAfter(added: PendingItem): QuickAddUiState = c
     debt = null,
     added = added,
     skipped = null,
+    typedAtStart = QuickAddTyped("", "", "", "", ""),
 )
 
 /**

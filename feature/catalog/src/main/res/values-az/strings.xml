@@ -66,4 +66,7 @@
         <item quantity="one">%1$d əməliyyatı %2$s kateqoriyasına köçür</item>
         <item quantity="other">%1$d əməliyyatı %2$s kateqoriyasına köçür</item>
     </plurals>
+    <string name="catalog_discard_category_q">Bu kateqoriyadan imtina edilsin?</string>
+    <string name="catalog_discard_person_q">Bu şəxsdən imtina edilsin?</string>
+    <string name="catalog_discard_changes_q">Dəyişikliklərdən imtina edilsin?</string>
 </resources>

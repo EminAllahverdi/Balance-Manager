@@ -66,4 +66,6 @@
         <item quantity="one">%d time running</item>
         <item quantity="other">%d times running</item>
     </plurals>
+    <string name="recurring_discard_payment_q">Discard this payment?</string>
+    <string name="recurring_discard_changes_q">Discard your changes?</string>
 </resources>

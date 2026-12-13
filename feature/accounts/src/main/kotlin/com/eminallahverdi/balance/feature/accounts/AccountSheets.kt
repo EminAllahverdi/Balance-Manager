@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +44,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.eminallahverdi.balance.core.common.MoneyFormat
+import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtSwitch
 import com.eminallahverdi.balance.core.designsystem.component.BtTextField
@@ -65,10 +66,12 @@ private const val CARD_DIGITS = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AccountsSheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun AccountsSheetFrame(onDismiss: () -> Unit, unsaved: Boolean, discardTitle: String, content: @Composable ColumnScope.() -> Unit) {
+    var askDiscard by remember { mutableStateOf(false) }
+    if (askDiscard) DiscardDialog(discardTitle, onKeepEditing = { askDiscard = false }, onDiscard = { askDiscard = false; onDismiss() })
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberEditorSheetState(hasUnsaved = unsaved, onAskToDiscard = { askDiscard = true }),
         containerColor = BtTheme.colors.bgSurface,
     ) {
         Column(
@@ -86,7 +89,8 @@ internal fun AccountEditorSheet(editor: AccountsSheet.Editor, state: AccountsUiS
     var confirmRemove by remember { mutableStateOf(false) }
     val canRemove = !editor.isNew && state.canRemoveAccount
 
-    AccountsSheetFrame(vm::closeSheet) {
+    val atOpening = remember { editor }
+    AccountsSheetFrame(vm::closeSheet, unsaved = editor != atOpening, discardTitle = stringResource(if (editor.isNew) R.string.accounts_discard_account_q else R.string.accounts_discard_changes_q)) {
         EditorTitle(if (editor.isNew) stringResource(R.string.accounts_new_account) else stringResource(R.string.accounts_edit_account), onRemove = if (canRemove) ({ confirmRemove = true }) else null) {
             CategoryTile(account.icon, account.color)
         }
@@ -176,7 +180,8 @@ internal fun AdjustBalanceSheet(draft: AccountsSheet.Adjust, state: AccountsUiSt
     val current = state.balanceOf(draft.accountId)
     val target = parseAmountInput(draft.amountText)
 
-    AccountsSheetFrame(vm::closeSheet) {
+    val atOpening = remember { draft }
+    AccountsSheetFrame(vm::closeSheet, unsaved = draft != atOpening, discardTitle = stringResource(R.string.accounts_discard_changes_q)) {
         Text(stringResource(R.string.accounts_adjust_balance), style = BtTheme.type.titleMedium, color = c.textPrimary)
         EditorField(stringResource(R.string.accounts_account)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
