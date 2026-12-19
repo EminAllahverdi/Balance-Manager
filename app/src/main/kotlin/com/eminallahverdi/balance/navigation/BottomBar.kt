@@ -1,5 +1,7 @@
 package com.eminallahverdi.balance.navigation
 
+import com.eminallahverdi.balance.core.designsystem.component.TourSpots
+import com.eminallahverdi.balance.core.designsystem.component.tourTarget
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,6 +92,7 @@ private fun AddButton(onClick: () -> Unit) {
         Modifier
             .offset(y = (-14).dp)
             .size(64.dp)
+            .tourTarget(TourSpots.ADD)
             .clip(RoundedCornerShape(22.dp))
             .background(c.accentFill)
             .clickable(role = Role.Button, onClick = onClick),

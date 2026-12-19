@@ -34,4 +34,23 @@
     <string name="ds_discard_text">It isn\'t saved yet. Discarding loses what you typed.</string>
     <string name="ds_discard">Discard</string>
     <string name="ds_keep_editing">Keep editing</string>
+    <string name="ds_whats_new">What\'s new</string>
+    <string name="ds_update_out">Cibim %1$s is out</string>
+    <string name="ds_update_current">Current version %1$s</string>
+    <string name="ds_update_released">%1$s · out %2$s</string>
+    <string name="ds_update_keeps">It installs over this one, and everything you\'ve entered stays.</string>
+    <string name="ds_update_download">Download %1$s</string>
+    <string name="ds_update_later">Later</string>
+    <string name="ds_update_later_note">Later hides it on Home until a newer one is out. Settings still shows it.</string>
+    <string name="ds_whats_new_in">What\'s new in %1$s</string>
+    <string name="ds_whats_new_kept">Updated, with everything you entered kept</string>
+    <string name="ds_got_it">Got it</string>
+    <string name="ds_tours_title">Get to know Cibim</string>
+    <string name="ds_tour_accounts">Your accounts</string>
+    <string name="ds_tour_adding">Adding an entry</string>
+    <string name="ds_tour_bank">Bank notifications</string>
+    <string name="ds_tour_debts">Debts and loans</string>
+    <string name="ds_tour_reports">Reports</string>
+    <string name="ds_tour_planned">Recurring and planned</string>
+    <string name="ds_tour_quicker">Quicker ways to add</string>
 </resources>

@@ -1,5 +1,23 @@
 package com.eminallahverdi.balance.feature.home
 
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.shape.CircleShape
+import com.eminallahverdi.balance.core.designsystem.R as DsR
+import com.eminallahverdi.balance.core.designsystem.component.titleRes
+import com.eminallahverdi.balance.core.model.Tour
+import com.eminallahverdi.balance.core.model.TourProgress
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.ui.platform.LocalContext
+import com.eminallahverdi.balance.core.common.DateLabels
+import com.eminallahverdi.balance.core.data.AvailableUpdate
+import com.eminallahverdi.balance.core.designsystem.component.UpdateSheet
+import java.time.Instant
+import java.time.ZoneId
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -108,6 +126,7 @@ fun HomeRoute(
     onOpenConfirm: () -> Unit,
     onOpenAccount: (accountId: Long, month: YearMonth) -> Unit = { _, _ -> },
     onOpenPlanned: () -> Unit = {},
+    onOpenTours: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -122,7 +141,7 @@ fun HomeRoute(
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
             val month = monthOf(page)
             Box(Modifier.fillMaxSize()) {
-                MonthPage(month, state, viewModel, onOpenRecurring, onOpenConfirm, onOpenSettings, { id -> onOpenAccount(id, month) }, onOpenPlanned) { categoryId, personId -> onOpenTransactions(categoryId, personId, month) }
+                MonthPage(month, state, viewModel, onOpenRecurring, onOpenConfirm, onOpenSettings, { id -> onOpenAccount(id, month) }, onOpenPlanned, onOpenTours) { categoryId, personId -> onOpenTransactions(categoryId, personId, month) }
                 // On the page, so its name moves with the swipe and a swipe that starts on it is a swipe of the page.
                 MonthTitle(month, onClick = { pickingMonth = true }, Modifier.padding(start = 16.dp, top = HEADER_TOP).height(HEADER_ROW))
             }
@@ -148,6 +167,7 @@ private fun MonthPage(
     onOpenSettings: () -> Unit,
     onOpenAccount: (Long) -> Unit,
     onOpenPlanned: () -> Unit,
+    onOpenTours: () -> Unit,
     onOpen: (categoryId: Long?, personId: Long?) -> Unit,
 ) {
     val c = BtTheme.colors
@@ -159,6 +179,7 @@ private fun MonthPage(
     // A balance can go below zero; totals of spending can't.
     fun balance(m: Money) = if (state.hideAmounts) MoneyFormat.HIDDEN else MoneyFormat.format(m, signed = true)
     val spanTotals by vm.spanTotals.collectAsStateWithLifecycle()
+    val tours by vm.tours.collectAsStateWithLifecycle()
     // A past month is always the whole month.
     val span = if (isCurrent) state.spentSpan else SpentSpan.MONTH
     var pickingSpan by rememberSaveable { mutableStateOf(false) }
@@ -261,6 +282,13 @@ private fun MonthPage(
                 }
             }
         }
+        if (isCurrent && tours.showOnHome) {
+            item(key = "tours") { ToursCard(tours, onOpenTours, vm::hideTours) }
+        }
+        val update = state.update
+        if (isCurrent && update != null) {
+            item(key = "update") { UpdateNotice(update, vm.installedVersion, onLater = { vm.updateLater(update.tag) }) }
+        }
         val backupWarning = state.backupWarning
         if (isCurrent && backupWarning != null) {
             item(key = "backup") { HomeNotice(Icons.Rounded.CloudOff, backupWarning.text(), onOpenSettings) }
@@ -317,6 +345,79 @@ private fun MonthPage(
         if (loaded != null) {
             item(key = "edit") { EditHomeButton { editingHome = true } }
         }
+    }
+}
+
+/**
+ * Get to know Cibim, for everyone until they've taken every tour or hidden it with the cross. It says how far they are and
+ * which tour comes next; Settings always has the tours, so hiding it loses nothing.
+ */
+@Composable
+private fun ToursCard(progress: TourProgress, onOpen: () -> Unit, onHide: () -> Unit) {
+    val c = BtTheme.colors
+    val next = progress.next ?: return
+    val total = Tour.entries.size
+    BtCard(Modifier.clip(BtShapes.md).clickable(role = Role.Button, onClick = onOpen)) {
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(c.accentFill.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Explore, null, tint = c.accentText, modifier = Modifier.size(22.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(DsR.string.ds_tours_title), style = BtTheme.type.bodyStrong, color = c.textPrimary)
+                    val nextName = stringResource(next.titleRes)
+                    Text(
+                        if (progress.doneCount == 0) stringResource(R.string.home_tours_start, total, nextName)
+                        else stringResource(R.string.home_tours_next, progress.doneCount, total, nextName),
+                        style = BtTheme.type.caption,
+                        color = c.textSecondary,
+                    )
+                }
+                IconButton(onClick = onHide) { Icon(Icons.Rounded.Close, stringResource(R.string.home_tours_hide), tint = c.textMuted, modifier = Modifier.size(20.dp)) }
+            }
+            Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Tour.entries.forEach { tour ->
+                    Box(Modifier.weight(1f).height(5.dp).clip(BtShapes.full).background(if (tour in progress.done) c.accentFill else c.bgSurfaceHigh))
+                }
+            }
+        }
+    }
+}
+
+/** A newer Cibim, set apart by its outline: it's about the app, not the money. It opens what it brings, and Download. */
+@Composable
+private fun UpdateNotice(update: AvailableUpdate, installed: String, onLater: () -> Unit) {
+    val c = BtTheme.colors
+    val context = LocalContext.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(BtShapes.md)
+            .border(1.dp, c.accentFill, BtShapes.md)
+            .background(c.bgSurface)
+            .clickable(role = Role.Button) { open = true }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Rounded.SystemUpdate, null, tint = c.accentText, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.home_update_out, update.label), style = BtTheme.type.bodyStrong, color = c.textPrimary)
+            Text(stringResource(R.string.home_update_current, installed), style = BtTheme.type.caption, color = c.textSecondary)
+        }
+        Icon(Icons.Rounded.ChevronRight, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+    }
+    if (open) {
+        UpdateSheet(
+            newVersion = update.label,
+            currentVersion = installed,
+            released = update.publishedAtMillis?.let { DateLabels.dayMonth(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()) },
+            items = update.items,
+            onDownload = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.url))) },
+            onLater = onLater,
+            onClose = { open = false },
+        )
     }
 }
 

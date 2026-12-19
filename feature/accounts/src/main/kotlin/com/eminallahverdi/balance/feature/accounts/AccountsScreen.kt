@@ -1,5 +1,9 @@
 package com.eminallahverdi.balance.feature.accounts
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.eminallahverdi.balance.core.designsystem.component.TourSpotlight
+import com.eminallahverdi.balance.core.designsystem.component.TourSpots
+import com.eminallahverdi.balance.core.designsystem.component.tourTarget
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -130,16 +134,32 @@ fun AccountsRoute(
     var archivedOpen by rememberSaveable { mutableStateOf(false) }
     fun money(m: Money) = if (state.hideAmounts) MoneyFormat.HIDDEN else MoneyFormat.format(m, signed = true)
 
+    val listState = rememberLazyListState()
+    // Show me on a row further down: scroll it in, since a row off screen isn't there to be lit.
+    val lit = TourSpotlight.lit
+    LaunchedEffect(lit) {
+        val below = 2 + state.balances.size
+        val index = when (lit) {
+            TourSpots.ACCOUNTS_LOANS -> below
+            TourSpots.ACCOUNTS_RECURRING -> below + 1
+            TourSpots.ACCOUNTS_PLANNED -> below + 2
+            TourSpots.ACCOUNTS_ADD, TourSpots.ACCOUNTS_TRANSFER -> 0
+            else -> return@LaunchedEffect
+        }
+        listState.animateScrollToItem(index)
+    }
+
     Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.accounts_accounts), style = BtTheme.type.titleLarge, color = c.textPrimary, modifier = Modifier.weight(1f))
-                BtIconButton(Icons.Rounded.Add, stringResource(R.string.accounts_add_account), viewModel::newAccount)
+                BtIconButton(Icons.Rounded.Add, stringResource(R.string.accounts_add_account), viewModel::newAccount, Modifier.tourTarget(TourSpots.ACCOUNTS_ADD))
             }
         }
         item { TotalCard(state, money(state.total), onTransfer, viewModel::openAdjust) }
@@ -147,9 +167,13 @@ fun AccountsRoute(
             AccountCard(balance, isDefault = balance.account.id == state.defaultAccountId, amount = money(balance.balance), vm = viewModel)
         }
         // What's owed and what's coming round again sit together, below the balances they come out of.
-        item(key = "loans") { PlaceRow("handshake", stringResource(R.string.accounts_loans_debts), caption = null, onOpenLoans) }
-        item(key = "recurring") { PlaceRow("event_repeat", stringResource(R.string.accounts_recurring_payments), state.recurringSummary ?: stringResource(R.string.accounts_none_yet), onOpenRecurring) }
-        item(key = "planned") { PlaceRow("event_available", stringResource(R.string.accounts_planned_payments), caption = null, onOpenPlanned) }
+        item(key = "loans") { Box(Modifier.tourTarget(TourSpots.ACCOUNTS_LOANS)) { PlaceRow("handshake", stringResource(R.string.accounts_loans_debts), caption = null, onOpenLoans) } }
+        item(key = "recurring") {
+            Box(Modifier.tourTarget(TourSpots.ACCOUNTS_RECURRING)) {
+                PlaceRow("event_repeat", stringResource(R.string.accounts_recurring_payments), state.recurringSummary ?: stringResource(R.string.accounts_none_yet), onOpenRecurring)
+            }
+        }
+        item(key = "planned") { Box(Modifier.tourTarget(TourSpots.ACCOUNTS_PLANNED)) { PlaceRow("event_available", stringResource(R.string.accounts_planned_payments), caption = null, onOpenPlanned) } }
         if (state.archived.isNotEmpty()) {
             item(key = "archived") { ArchivedHeader(state.archived.size, archivedOpen) { archivedOpen = !archivedOpen } }
             if (archivedOpen) items(state.archived, key = { "a${it.id}" }) { account -> ArchivedRow(account, viewModel, onDeleteArchived) }
@@ -206,7 +230,7 @@ private fun TotalCard(state: AccountsUiState, total: String, onTransfer: () -> U
                 FittedAmount(total, BtTheme.type.amountDisplay.copy(fontSize = 34.sp, lineHeight = 40.sp))
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.borderDefault))
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).tourTarget(TourSpots.ACCOUNTS_TRANSFER)) {
                 BoxAction(stringResource(R.string.accounts_transfer), Icons.Rounded.SwapHoriz, enabled = state.canTransfer, onClick = onTransfer, modifier = Modifier.weight(1f))
                 Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 10.dp).background(c.borderDefault))
                 BoxAction(stringResource(R.string.accounts_adjust_balance), Icons.Rounded.Tune, enabled = true, onClick = onAdjust, modifier = Modifier.weight(1f))

@@ -287,6 +287,18 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
+/** The quieter of two buttons side by side or stacked, like Later beside Download. */
+@Composable
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = BtTheme.colors
+    Box(
+        modifier.fillMaxWidth().height(56.dp).clip(BtShapes.full).background(c.bgSurfaceHigh).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = BtTheme.type.bodyStrong.copy(fontSize = 16.sp), color = c.textPrimary)
+    }
+}
+
 /** An amount in a narrow space: shrinks to stay on one line, because money must never be cut off. */
 @Composable
 fun FittedAmount(value: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BtTheme.colors.textPrimary) {

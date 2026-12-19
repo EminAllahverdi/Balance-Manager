@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.eminallahverdi.balance.core.common.DateLabels
 import com.eminallahverdi.balance.core.common.UiText
 import com.eminallahverdi.balance.core.common.uiText
+import com.eminallahverdi.balance.core.data.AppUpdates
+import com.eminallahverdi.balance.core.data.AvailableUpdate
 import com.eminallahverdi.balance.core.data.BankAlertRepository
 import com.eminallahverdi.balance.core.data.CatalogRepository
 import com.eminallahverdi.balance.core.data.PlannedRepository
@@ -20,6 +22,7 @@ import com.eminallahverdi.balance.core.model.MonthSummary
 import com.eminallahverdi.balance.core.model.Person
 import com.eminallahverdi.balance.core.model.SpendingCalculator
 import com.eminallahverdi.balance.core.model.SpentSpan
+import com.eminallahverdi.balance.core.model.TourProgress
 import com.eminallahverdi.balance.core.model.isBackupOverdue
 import com.eminallahverdi.balance.core.model.sum
 import com.eminallahverdi.balance.core.model.toPayBy
@@ -67,6 +70,8 @@ data class HomeUiState(
     val spentSpan: SpentSpan = SpentSpan.MONTH,
     /** Set while the data isn't safely in Drive. */
     val backupWarning: UiText? = null,
+    /** A newer Cibim, unless Later hid it from Home. */
+    val update: AvailableUpdate? = null,
 )
 
 /** Says nothing with backups off: that's a choice, and Settings shows it. */
@@ -89,7 +94,11 @@ class HomeViewModel @Inject constructor(
     bankAlerts: BankAlertRepository,
     planned: PlannedRepository,
     private val prefs: UserPreferencesRepository,
+    private val updates: AppUpdates,
 ) : ViewModel() {
+
+    /** This build, as the update sheet names it. */
+    val installedVersion: String get() = updates.installed.label
 
     private val view = MutableStateFlow(HomeView.CATEGORY)
     private val expanded = MutableStateFlow<Long?>(null)
@@ -106,8 +115,8 @@ class HomeViewModel @Inject constructor(
         transactions.balances,
         prefs.preferences,
         combine(view, expanded) { v, e -> v to e },
-        combine(recurring.payments, bankAlerts.waitingCount, planned.statuses) { payments, waiting, plans -> Triple(payments, waiting, plans) },
-    ) { balances, p, (v, e), (payments, waiting, plans) ->
+        combine(recurring.payments, bankAlerts.waitingCount, planned.statuses, updates.available) { payments, waiting, plans, update -> Quad(payments, waiting, plans, update) },
+    ) { balances, p, (v, e), (payments, waiting, plans, update) ->
         val included = balances.filter { it.account.includeInTotal }
         val today = LocalDate.now()
         HomeUiState(
@@ -127,6 +136,7 @@ class HomeViewModel @Inject constructor(
             chartIncome = p.homeChartIncome,
             spentSpan = p.homeSpentSpan,
             backupWarning = backupWarning(p, Instant.now()),
+            update = update?.takeUnless { it.hiddenOnHome },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -141,6 +151,13 @@ class HomeViewModel @Inject constructor(
             ranges.mapValues { (_, range) -> SpendingCalculator.summarize(range, details, emptyList()).let { SpanTotals(it.spent, it.income) } }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Later: Home leaves this release alone until a newer one is out. */
+    fun updateLater(tag: String) { viewModelScope.launch { updates.later(tag) } }
+
+    /** Get to know Cibim. Hidden until read, so the card doesn't flash up for someone who's hidden it. */
+    val tours = prefs.preferences.map { it.tours }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TourProgress(hiddenFromHome = true))
+    fun hideTours() { viewModelScope.launch { prefs.setToursHiddenFromHome(true) } }
 
     fun setView(v: HomeView) = view.update { v }
     /** The order people have everywhere: Home's cards and rows, quick add's For whom, History's filter. */
@@ -157,3 +174,5 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { prefs.setHideAmounts(!prefs.current().hideAmountsInApp) }
     }
 }
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

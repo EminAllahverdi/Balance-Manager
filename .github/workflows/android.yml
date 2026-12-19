@@ -105,8 +105,10 @@ jobs:
           BUILD="$(git rev-list --count HEAD)"
           mv app/build/outputs/apk/dev/release/app-dev-release.apk "cibim-dev-$BUILD.apk"
           mv app/build/outputs/mapping/devRelease/mapping.txt "mapping-dev-$BUILD.txt"
+          # The top of whats-new.txt, which Cibim Dev shows before updating.
+          python3 scripts/release_notes.py --dev "$GITHUB_SHA" > notes.md
           gh release create "dev-$BUILD" "cibim-dev-$BUILD.apk" "mapping-dev-$BUILD.txt" \
-            --target "$GITHUB_SHA" --prerelease --title "dev-$BUILD" --notes "Cibim Dev from $GITHUB_SHA. For testing: it has its own data."
+            --target "$GITHUB_SHA" --prerelease --title "dev-$BUILD" --notes-file notes.md
           # Only the newest few, and only dev ones: a real release is never touched.
           gh release list --limit 100 --json tagName --jq '.[].tagName | select(startswith("dev-"))' \
             | tail -n +6 | xargs -r -n1 gh release delete --yes --cleanup-tag
@@ -114,7 +116,9 @@ jobs:
         if: steps.key.outputs.found == 'true' && startsWith(github.ref, 'refs/tags/v')
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          # Fails the release when whats-new.txt has nothing for this version: the app shows those lines, in both languages.
+          python3 scripts/release_notes.py "$VERSION" > notes.md
           ./gradlew :app:assembleProdRelease -PappVersion="$VERSION" --no-configuration-cache
           mv app/build/outputs/apk/prod/release/app-prod-release.apk "cibim-$VERSION.apk"
           mv app/build/outputs/mapping/prodRelease/mapping.txt "mapping-$VERSION.txt"
-          gh release create "$GITHUB_REF_NAME" "cibim-$VERSION.apk" "mapping-$VERSION.txt" --title "Cibim $VERSION" --generate-notes
+          gh release create "$GITHUB_REF_NAME" "cibim-$VERSION.apk" "mapping-$VERSION.txt" --title "Cibim $VERSION" --notes-file notes.md

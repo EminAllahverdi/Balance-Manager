@@ -99,6 +99,7 @@ dependencies {
     implementation(project(":feature:receipts"))
     implementation(project(":feature:confirm"))
     implementation(project(":feature:onboarding"))
+    implementation(project(":feature:tour"))
     implementation(project(":widget"))
 
     implementation(libs.androidx.core.ktx)

@@ -147,4 +147,11 @@
     <string name="settings_accountant_not_yet">Aktivdir. İlk nüsxə növbəti ehtiyat nüsxə ilə gedəcək</string>
     <string name="settings_accountant_copied">Son nüsxə: %1$s</string>
     <string name="settings_accountant_pin">PIN</string>
+    <string name="settings_help">Kömək</string>
+    <string name="settings_whats_new_in">%1$s versiyasında yeniliklər</string>
+    <string name="settings_update_to">Cibim %1$s versiyasına yenilə</string>
+    <string name="settings_update_current">Hazırkı versiya %1$s</string>
+    <string name="settings_checked_today">bu gün yoxlanılıb</string>
+    <string name="settings_checked_on">%1$s yoxlanılıb</string>
+    <string name="settings_tours_caption">%1$d qısa tur · %2$d baxılıb</string>
 </resources>

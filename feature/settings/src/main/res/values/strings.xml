@@ -147,4 +147,11 @@
     <string name="settings_accountant_not_yet">On. The first copy goes with the next backup</string>
     <string name="settings_accountant_copied">Last copied %1$s</string>
     <string name="settings_accountant_pin">PIN</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_whats_new_in">What\'s new in %1$s</string>
+    <string name="settings_update_to">Update to Cibim %1$s</string>
+    <string name="settings_update_current">Current version %1$s</string>
+    <string name="settings_checked_today">checked today</string>
+    <string name="settings_checked_on">checked %1$s</string>
+    <string name="settings_tours_caption">%1$d short tours · %2$d done</string>
 </resources>

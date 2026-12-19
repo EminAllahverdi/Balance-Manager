@@ -43,7 +43,6 @@ import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
 import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtDatePickerDialog
-import com.eminallahverdi.balance.core.designsystem.component.BtSwitch
 import com.eminallahverdi.balance.core.designsystem.component.BtTextField
 import com.eminallahverdi.balance.core.designsystem.component.CategoryChipRow
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
@@ -53,12 +52,9 @@ import com.eminallahverdi.balance.core.designsystem.component.EditorTitle
 import com.eminallahverdi.balance.core.designsystem.component.OptionRow
 import com.eminallahverdi.balance.core.designsystem.component.PersonDot
 import com.eminallahverdi.balance.core.designsystem.component.PrimaryButton
-import com.eminallahverdi.balance.core.designsystem.component.SegmentedToggle
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
 import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
-import com.eminallahverdi.balance.core.model.DebtDirection
 import com.eminallahverdi.balance.core.model.RecurringPayment
-import com.eminallahverdi.balance.core.model.caseKey
 import com.eminallahverdi.balance.core.model.interestLeft
 import com.eminallahverdi.balance.core.model.totalCost
 import java.time.LocalDate
@@ -66,7 +62,6 @@ import java.time.LocalDate
 private val AmountKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 private val NumberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
 private val NameKeyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
-private val KINDS = DebtKind.entries
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,18 +85,6 @@ private fun SheetFrame(onDismiss: () -> Unit, unsaved: Boolean, discardTitle: St
 /** What a sheet held when it opened, to tell whether anything has been changed since. */
 @Composable
 private fun <T> atOpening(value: T): T = remember { value }
-
-@Composable
-internal fun NewEntrySheet(vm: LoansViewModel) {
-    // Each option opens its own sheet in this one's place, so there's no closing first: that would close the new one too.
-    ChoiceSheet(stringResource(R.string.loans_add), onClose = vm::closeSheet) { _ ->
-        OptionRow(stringResource(R.string.loans_bank_loan), selected = false, onClick = vm::newLoan, caption = stringResource(R.string.loans_bank_loan_caption))
-        OptionRow(stringResource(R.string.loans_i_paid_for_others), selected = false, onClick = vm::newBill, caption = stringResource(R.string.loans_i_paid_for_others_caption))
-        OptionRow(stringResource(R.string.loans_they_paid_for_me), selected = false, onClick = { vm.newDebt(DebtKind.PAID_FOR_ME) }, caption = stringResource(R.string.loans_they_paid_for_me_caption))
-        OptionRow(stringResource(R.string.loans_i_borrowed_money), selected = false, onClick = { vm.newDebt(DebtKind.BORROWED) }, caption = stringResource(R.string.loans_i_borrowed_money_caption))
-        OptionRow(stringResource(R.string.loans_i_lent_money), selected = false, onClick = { vm.newDebt(DebtKind.LENT) }, caption = stringResource(R.string.loans_i_lent_money_caption))
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -206,218 +189,6 @@ private fun LoanSums(loan: RecurringPayment) {
         Text(stringResource(R.string.loans_left_to_pay, MoneyFormat.format(loan.stillToPay)), style = BtTheme.type.bodyStrong, color = c.textPrimary)
         loan.interestLeft?.let { Text(stringResource(R.string.loans_about_interest_it, MoneyFormat.format(it)), style = BtTheme.type.caption, color = c.textSecondary) }
         loan.totalCost?.let { Text(stringResource(R.string.loans_interest_commission_total, MoneyFormat.format(it)), style = BtTheme.type.caption, color = c.textSecondary) }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun DebtEditorSheet(draft: DebtDraft, state: LoansUiState, vm: LoansViewModel) {
-    val c = BtTheme.colors
-    val subCategories = state.subCategoriesOf(draft.categoryId)
-    val names = state.knownNames.filter { it.contains(draft.counterparty.trim(), ignoreCase = true) && !it.equals(draft.counterparty.trim(), ignoreCase = true) }
-    var pickDate by remember { mutableStateOf(false) }
-
-    SheetFrame(vm::closeSheet, unsaved = draft != atOpening(draft), discardTitle = stringResource(R.string.loans_discard_debt_q)) {
-        Text(stringResource(R.string.loans_new_debt), style = BtTheme.type.titleMedium, color = c.textPrimary)
-        SegmentedToggle(KINDS.map { stringResource(it.label) }, KINDS.indexOf(draft.kind), { i -> vm.updateDebt { copy(kind = KINDS[i]) } }, Modifier.fillMaxWidth(), fill = true)
-        Text(
-            when {
-                draft.kind == DebtKind.PAID_FOR_ME -> stringResource(R.string.loans_paid_for_me_explained)
-                draft.isRunning && draft.kind == DebtKind.BORROWED -> stringResource(R.string.loans_running_borrowed_explained)
-                draft.isRunning -> stringResource(R.string.loans_running_lent_explained)
-                draft.kind == DebtKind.BORROWED -> stringResource(R.string.loans_borrowed_explained)
-                else -> stringResource(R.string.loans_lent_explained)
-            },
-            style = BtTheme.type.caption,
-            color = c.textSecondary,
-        )
-        BtTextField(draft.counterparty, stringResource(R.string.loans_who), { vm.updateDebt { copy(counterparty = it) } })
-        if (names.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                names.forEach { name -> BtChip(name, false, { vm.updateDebt { copy(counterparty = name) } }) }
-            }
-        }
-        val amountField = @Composable {
-            BtTextField(draft.amountText, "${MoneyFormat.SYMBOL}0.00", { vm.updateDebt { copy(amountText = it) } }, keyboardOptions = AmountKeyboard)
-        }
-        // A running loan has two sums, so this one says it's the whole of it.
-        if (draft.isRunning) EditorField(if (draft.kind == DebtKind.BORROWED) stringResource(R.string.loans_borrowed_in_all) else stringResource(R.string.loans_lent_in_all)) { amountField() } else amountField()
-        if (draft.kind == DebtKind.PAID_FOR_ME) {
-            EditorField(stringResource(R.string.loans_category)) { CategoryChipRow(state.topCategories, draft.categoryId, vm::selectDebtCategory) }
-            if (subCategories.isNotEmpty()) {
-                EditorField(stringResource(R.string.loans_sub_category)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        subCategories.forEach { sub -> BtChip(sub.name, sub.id == draft.subCategoryId, { vm.selectDebtSubCategory(sub) }) }
-                    }
-                }
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.loans_already_running), style = BtTheme.type.bodyStrong, color = c.textPrimary)
-                    Text(stringResource(R.string.loans_already_running_caption), style = BtTheme.type.caption, color = c.textSecondary)
-                }
-                BtSwitch(draft.running) { on -> vm.updateDebt { copy(running = on) } }
-            }
-            if (draft.isRunning) {
-                EditorField(if (draft.kind == DebtKind.BORROWED) stringResource(R.string.loans_already_paid_back) else stringResource(R.string.loans_already_paid_back_to_you)) {
-                    BtTextField(draft.paidBeforeText, "${MoneyFormat.SYMBOL}0.00", { vm.updateDebt { copy(paidBeforeText = it) } }, keyboardOptions = AmountKeyboard)
-                }
-            } else {
-                EditorField(if (draft.kind == DebtKind.BORROWED) stringResource(R.string.loans_into) else stringResource(R.string.loans_from)) { AccountChips(state, draft.accountId) { id -> vm.updateDebt { copy(accountId = id) } } }
-            }
-            EditorField(stringResource(R.string.loans_payments_left)) {
-                BtTextField(draft.paymentsLeftText, stringResource(R.string.loans_optional_like_5), { vm.updateDebt { copy(paymentsLeftText = it) } }, keyboardOptions = NumberKeyboard)
-            }
-            draft.left?.let { left ->
-                val plan = draft.monthly?.let { " · " + stringResource(R.string.loans_a_month, MoneyFormat.format(it)) }.orEmpty()
-                Text(stringResource(R.string.loans_left_suffix, MoneyFormat.format(left)) + plan, style = BtTheme.type.caption, color = c.textSecondary)
-            }
-        }
-        BtTextField(draft.note, stringResource(R.string.loans_note_like_friday_lunch), { vm.updateDebt { copy(note = it) } })
-        EditorField(stringResource(R.string.loans_date)) { DateChip(draft.date, state.today) { pickDate = true } }
-        PrimaryButton(stringResource(R.string.loans_save), vm::saveDebt, enabled = draft.canSave)
-    }
-
-    if (pickDate) {
-        BtDatePickerDialog(draft.date, onPick = { date -> vm.updateDebt { copy(date = date) } }, onClose = { pickDate = false }, latest = state.today)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun BillEditorSheet(draft: BillDraft, state: LoansUiState, vm: LoansViewModel) {
-    val c = BtTheme.colors
-    val subCategories = state.subCategoriesOf(draft.categoryId)
-    val named = draft.others.map { it.caseKey() }.toSet()
-    val names = state.knownNames.filter { it.caseKey() !in named }
-    var pickDate by remember { mutableStateOf(false) }
-
-    SheetFrame(vm::closeSheet, unsaved = draft != atOpening(draft), discardTitle = stringResource(R.string.loans_discard_bill_q)) {
-        EditorTitle(stringResource(R.string.loans_i_paid_for_others)) { CategoryTile("handshake", 0xFF8A94A3) }
-        Text(
-            stringResource(R.string.loans_bill_explained),
-            style = BtTheme.type.caption,
-            color = c.textSecondary,
-        )
-        EditorField(stringResource(R.string.loans_amount_paid)) {
-            BtTextField(draft.totalText, "${MoneyFormat.SYMBOL}0.00", { vm.updateBill { copy(totalText = it) } }, keyboardOptions = AmountKeyboard)
-        }
-        EditorField(stringResource(R.string.loans_who_owes_you)) {
-            BtTextField(draft.who, stringResource(R.string.loans_names_hint), { vm.updateBill { copy(who = it) } }, keyboardOptions = NameKeyboard)
-        }
-        if (names.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                names.forEach { name -> BtChip(name, false, { vm.addToBill(name) }) }
-            }
-        }
-        EditorField(stringResource(R.string.loans_category)) { CategoryChipRow(state.topCategories, draft.categoryId, vm::selectBillCategory) }
-        if (subCategories.isNotEmpty()) {
-            EditorField(stringResource(R.string.loans_sub_category)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    subCategories.forEach { sub -> BtChip(sub.name, sub.id == draft.subCategoryId, { vm.selectBillSubCategory(sub) }) }
-                }
-            }
-        }
-        EditorField(stringResource(R.string.loans_merchant)) { BtTextField(draft.merchant, stringResource(R.string.loans_where_like_bravo), { vm.updateBill { copy(merchant = it) } }) }
-        EditorField(stringResource(R.string.loans_your_share)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BtTextField(draft.mineText, "${MoneyFormat.SYMBOL}0.00", { vm.updateBill { copy(mineText = it) } }, keyboardOptions = AmountKeyboard)
-                draft.evenSplit?.let { even ->
-                    val people = draft.others.size + 1
-                    BtChip(stringResource(R.string.loans_split_evenly, people, MoneyFormat.format(even)), draft.mine == even, { vm.updateBill { copy(mineText = even.toFieldText()) } })
-                }
-                Text(shareCaption(draft), style = BtTheme.type.caption, color = c.textSecondary)
-            }
-        }
-        EditorField(stringResource(R.string.loans_for_whom)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.activePeople.forEach { person ->
-                    BtChip(person.name, person.id == draft.personId, { vm.updateBill { copy(personId = person.id) } }, leading = { PersonDot(person.color) })
-                }
-            }
-        }
-        EditorField(stringResource(R.string.loans_from)) { AccountChips(state, draft.accountId) { id -> vm.updateBill { copy(accountId = id) } } }
-        EditorField(stringResource(R.string.loans_date)) { DateChip(draft.date, state.today) { pickDate = true } }
-        BtTextField(draft.note, stringResource(R.string.loans_note_like_friday_lunch), { vm.updateBill { copy(note = it) } })
-        PrimaryButton(draft.total?.let { stringResource(R.string.loans_save_amount, MoneyFormat.format(it)) } ?: stringResource(R.string.loans_save), vm::saveBill, enabled = draft.canSave)
-    }
-
-    if (pickDate) {
-        BtDatePickerDialog(draft.date, onPick = { date -> vm.updateBill { copy(date = date) } }, onClose = { pickDate = false }, latest = state.today)
-    }
-}
-
-/** What saving will do with the money, in plain words, so the split is never a surprise. */
-@Composable
-private fun shareCaption(draft: BillDraft): String {
-    val mine = draft.mine
-    val owed = draft.owed
-    return when {
-        mine == null -> stringResource(R.string.loans_not_an_amount)
-        draft.total != null && owed == null -> stringResource(R.string.loans_share_not_whole)
-        owed != null && !mine.isZero -> stringResource(R.string.loans_share_spending_now, MoneyFormat.format(mine), MoneyFormat.format(owed))
-        else -> stringResource(R.string.loans_share_leave_empty)
-    }
-}
-
-@Composable
-internal fun PaySheet(draft: PayDraft, state: LoansUiState, vm: LoansViewModel) {
-    val c = BtTheme.colors
-    val first = draft.debts.first()
-    val iOwe = first.debt.direction == DebtDirection.I_OWE
-    val total = draft.total
-    val canRemove = draft.isSingle && !first.hasRepayments
-    var confirmRemove by remember { mutableStateOf(false) }
-    var pickDate by remember { mutableStateOf(false) }
-
-    SheetFrame(vm::closeSheet, unsaved = draft.amountText != atOpening(draft.amountText), discardTitle = stringResource(R.string.loans_discard_payment_q)) {
-        EditorTitle(stringResource(if (iOwe) R.string.loans_pay_back_named else R.string.loans_named_paid_back, first.debt.counterparty), onRemove = if (canRemove) ({ confirmRemove = true }) else null) {
-            CategoryTile("handshake", 0xFF8A94A3)
-        }
-        if (draft.isSingle) {
-            BtTextField(draft.amountText, "${MoneyFormat.SYMBOL}0.00", { vm.updatePay { copy(amountText = it) } }, keyboardOptions = AmountKeyboard)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            draft.debts.forEach { balance ->
-                val amount = MoneyFormat.format(draft.amountFor(balance))
-                val where = state.categoryPath(balance.debt.categoryId)
-                val line = when {
-                    where != null && iOwe -> stringResource(R.string.loans_as_expense_in, amount, where)
-                    iOwe -> stringResource(R.string.loans_as_debt_payment, amount)
-                    else -> stringResource(R.string.loans_back_into_account, amount)
-                }
-                Text(line, style = BtTheme.type.caption, color = c.textSecondary)
-            }
-        }
-        EditorField(if (iOwe) stringResource(R.string.loans_from) else stringResource(R.string.loans_into)) { AccountChips(state, draft.accountId) { id -> vm.updatePay { copy(accountId = id) } } }
-        EditorField(stringResource(R.string.loans_date)) { DateChip(draft.date, state.today) { pickDate = true } }
-        val action = if (iOwe) stringResource(R.string.loans_pay) else stringResource(R.string.loans_add)
-        PrimaryButton(if (total != null) stringResource(R.string.loans_action_amount, action, MoneyFormat.format(total)) else action, vm::confirmPay, enabled = draft.canPay)
-        if (draft.canMarkShare && total != null) {
-            // What nobody is sending back: the user's own part of the bill.
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BtChip(stringResource(R.string.loans_is_my_share, MoneyFormat.format(total)), selected = false, onClick = vm::markShare)
-                Text(
-                    stringResource(R.string.loans_share_spending_explained, state.categoryPath(first.debt.categoryId).orEmpty()),
-                    style = BtTheme.type.caption,
-                    color = c.textSecondary,
-                )
-            }
-        }
-    }
-
-    if (pickDate) {
-        BtDatePickerDialog(draft.date, onPick = { date -> vm.updatePay { copy(date = date) } }, onClose = { pickDate = false }, latest = state.today)
-    }
-    if (confirmRemove) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(R.string.loans_remove_debt_q)) },
-            text = { Text(stringResource(R.string.loans_remove_debt_text)) },
-            confirmButton = { TextButton(onClick = { confirmRemove = false; vm.removeDebt(first.debt) }) { Text(stringResource(R.string.loans_remove)) } },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.loans_cancel)) } },
-        )
     }
 }
 

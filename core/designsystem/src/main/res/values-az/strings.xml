@@ -34,4 +34,23 @@
     <string name="ds_discard_text">Hələ yadda saxlanmayıb. İmtina etsəniz, yazdıqlarınız itəcək.</string>
     <string name="ds_discard">İmtina et</string>
     <string name="ds_keep_editing">Davam et</string>
+    <string name="ds_whats_new">Yeniliklər</string>
+    <string name="ds_update_out">Cibim %1$s çıxıb</string>
+    <string name="ds_update_current">Hazırkı versiya %1$s</string>
+    <string name="ds_update_released">%1$s · %2$s çıxıb</string>
+    <string name="ds_update_keeps">Bu versiyanın üzərinə quraşdırılır və daxil etdiyiniz hər şey qalır.</string>
+    <string name="ds_update_download">%1$s versiyasını endir</string>
+    <string name="ds_update_later">Sonra</string>
+    <string name="ds_update_later_note">Sonra düyməsi onu daha yenisi çıxana qədər Əsas səhifədən gizlədir. Ayarlarda isə görünməyə davam edir.</string>
+    <string name="ds_whats_new_in">%1$s versiyasında yeniliklər</string>
+    <string name="ds_whats_new_kept">Yeniləndi, daxil etdiyiniz hər şey qorunub</string>
+    <string name="ds_got_it">Aydındır</string>
+    <string name="ds_tours_title">Cibim ilə tanışlıq</string>
+    <string name="ds_tour_accounts">Hesablarınız</string>
+    <string name="ds_tour_adding">Əməliyyat əlavə etmək</string>
+    <string name="ds_tour_bank">Bank bildirişləri</string>
+    <string name="ds_tour_debts">Borclar və kreditlər</string>
+    <string name="ds_tour_reports">Hesabatlar</string>
+    <string name="ds_tour_planned">Müntəzəm və planlı ödənişlər</string>
+    <string name="ds_tour_quicker">Daha tez əlavə etməyin yolları</string>
 </resources>

@@ -3,12 +3,16 @@ package com.eminallahverdi.balance.navigation
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -33,6 +37,8 @@ import com.eminallahverdi.balance.feature.receipts.ReceiptEntry
 import com.eminallahverdi.balance.feature.recurring.PlannedRoute
 import com.eminallahverdi.balance.feature.recurring.RecurringRoute
 import com.eminallahverdi.balance.feature.settings.SettingsRoute
+import com.eminallahverdi.balance.feature.tour.TourHost
+import com.eminallahverdi.balance.feature.tour.TourPlace
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeDestination
@@ -102,7 +108,17 @@ fun BalanceApp(
     }
     val destination = backStack?.destination
     val isSelected = { tab: TopLevelTab -> destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true }
+    fun goToTab(route: Any) {
+        nav.navigate(route) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    // Get to know Cibim's list, opened from Home's card or Settings.
+    var toursOpen by rememberSaveable { mutableStateOf(false) }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(BtTheme.colors.bgCanvas)) {
         NavHost(
             navController = nav,
@@ -123,6 +139,7 @@ fun BalanceApp(
                     onOpenRecurring = { nav.navigate(RecurringDestination) { launchSingleTop = true } },
                     onOpenPlanned = { nav.navigate(PlannedDestination) { launchSingleTop = true } },
                     onOpenConfirm = { nav.navigate(ConfirmDestination) { launchSingleTop = true } },
+                    onOpenTours = { toursOpen = true },
                 )
             }
             composable<HistoryDestination> { HistoryRoute(onOpen = onOpenTransaction) }
@@ -154,6 +171,7 @@ fun BalanceApp(
                     onBack = { nav.popBackStack() },
                     onOpenCatalog = { nav.navigate(CatalogDestination) { launchSingleTop = true } },
                     onOpenConfirm = { nav.navigate(ConfirmDestination) { launchSingleTop = true } },
+                    onOpenTours = { toursOpen = true },
                 )
             }
             composable<CatalogDestination> {
@@ -173,16 +191,26 @@ fun BalanceApp(
         if (destination == null || TopLevelTab.entries.any(isSelected)) {
             BottomBar(
                 isSelected = isSelected,
-                onSelect = { tab ->
-                    nav.navigate(tab.route) {
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                onSelect = { tab -> goToTab(tab.route) },
                 onAdd = onAdd,
             )
         }
+    }
+    // Over everything, the bar included, so Show me can light the + too.
+    TourHost(
+        open = toursOpen,
+        onClose = { toursOpen = false },
+        onShowMe = { place ->
+            // Whatever was open over Home, like Settings, goes, so a tab tapped afterwards doesn't bring it back.
+            if (place != TourPlace.SETTINGS) nav.popBackStack(nav.graph.findStartDestination().id, inclusive = false)
+            when (place) {
+                TourPlace.HOME -> goToTab(HomeDestination)
+                TourPlace.ACCOUNTS -> goToTab(AccountsDestination)
+                TourPlace.REPORTS -> goToTab(InsightsDestination)
+                TourPlace.SETTINGS -> nav.navigate(SettingsDestination) { launchSingleTop = true }
+            }
+        },
+    )
     }
 }
 

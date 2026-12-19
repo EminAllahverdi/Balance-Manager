@@ -223,8 +223,8 @@ private val SpokenLanguage.short: String get() = if (this == SpokenLanguage.ENGL
 /** What to say, in the language chosen. Invented names, the way anyone's own would be said. */
 private val SpokenLanguage.example: String
     get() = when (this) {
-        SpokenLanguage.ENGLISH -> "“15.40 at Bravo, groceries, for Family, from Card”"
-        SpokenLanguage.AZERBAIJANI -> "“Bravodan 15 manat 40 qəpik, ərzaq, ailə üçün, kartla”"
+        SpokenLanguage.ENGLISH -> "“15.40 at Araz, groceries, for Family, from Card”"
+        SpokenLanguage.AZERBAIJANI -> "“Arazdan 15 manat 40 qəpik, ərzaq, ailə üçün, kartla”"
     }
 
 /** The mic, which breathes while it listens. Tapping it while listening stops and uses what was heard. */

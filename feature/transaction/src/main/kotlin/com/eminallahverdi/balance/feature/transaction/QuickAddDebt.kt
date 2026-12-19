@@ -41,6 +41,7 @@ import com.eminallahverdi.balance.core.designsystem.component.BtCard
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtIconButton
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
+import com.eminallahverdi.balance.core.designsystem.component.DebtKindStyle
 import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.initialOf
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
@@ -54,8 +55,6 @@ import com.eminallahverdi.balance.core.model.caseKey
 import com.eminallahverdi.balance.core.model.evenShare
 import java.time.ZoneId
 
-/** Grey, like every debt's tile elsewhere: a debt isn't a category, so it doesn't borrow one's colour. */
-private const val DEBT_TILE = 0xFF8A94A3
 
 /** A kind that doesn't fit the bank payment: still there, so nothing moves, but plainly not for this one. */
 private const val DISABLED_ALPHA = 0.3f
@@ -74,11 +73,21 @@ internal val DebtType.label: String
 
 internal val DebtType.icon: String
     get() = when (this) {
-        DebtType.PAID_FOR_OTHERS -> "groups"
-        DebtType.PAID_FOR_ME -> "volunteer_activism"
-        DebtType.LENT -> "call_made"
-        DebtType.BORROWED -> "call_received"
-        DebtType.PAID_BACK -> "handshake"
+        DebtType.PAID_FOR_OTHERS -> DebtKindStyle.PAID_FOR_OTHERS_ICON
+        DebtType.PAID_FOR_ME -> DebtKindStyle.PAID_FOR_ME_ICON
+        DebtType.LENT -> DebtKindStyle.LENT_ICON
+        DebtType.BORROWED -> DebtKindStyle.BORROWED_ICON
+        DebtType.PAID_BACK -> DebtKindStyle.PAID_BACK_ICON
+    }
+
+/** Each kind's own colour, the same as on Loans & debts' Add sheet, so it's recognised before it's read. */
+internal val DebtType.colour: Long
+    get() = when (this) {
+        DebtType.PAID_FOR_OTHERS -> DebtKindStyle.PAID_FOR_OTHERS_COLOUR
+        DebtType.PAID_FOR_ME -> DebtKindStyle.PAID_FOR_ME_COLOUR
+        DebtType.LENT -> DebtKindStyle.LENT_COLOUR
+        DebtType.BORROWED -> DebtKindStyle.BORROWED_COLOUR
+        DebtType.PAID_BACK -> DebtKindStyle.PAID_BACK_COLOUR
     }
 
 /** Payments a loan between people is paid back in: once, or monthly over a few. */
@@ -184,7 +193,7 @@ private fun DebtKindCell(type: DebtType, enabled: Boolean, modifier: Modifier, o
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Box(Modifier.padding(3.dp)) { CategoryTile(type.icon, DEBT_TILE, size = 60.dp, iconSize = 28.dp, corner = 18.dp) }
+        Box(Modifier.padding(3.dp)) { CategoryTile(type.icon, type.colour, size = 60.dp, iconSize = 28.dp, corner = 18.dp) }
         Text(type.label, style = BtTheme.type.caption.copy(lineHeight = 15.sp), color = c.textSecondary, textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -227,7 +236,7 @@ internal fun DebtHeader(state: QuickAddUiState, vm: QuickAddViewModel) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CategoryTile(debt.type.icon, DEBT_TILE)
+            CategoryTile(debt.type.icon, debt.type.colour)
             Text(title, style = BtTheme.type.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Rounded.ExpandMore, null, tint = c.textSecondary, modifier = Modifier.size(18.dp))
         }
@@ -248,7 +257,7 @@ internal fun DebtKindLine(state: QuickAddUiState, vm: QuickAddViewModel) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        CategoryTile(debt.type.icon, DEBT_TILE, size = 24.dp, iconSize = 14.dp, corner = 8.dp)
+        CategoryTile(debt.type.icon, debt.type.colour, size = 24.dp, iconSize = 14.dp, corner = 8.dp)
         Text(debt.type.label, style = BtTheme.type.label, color = c.textSecondary)
         Icon(Icons.Rounded.ExpandMore, null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
     }

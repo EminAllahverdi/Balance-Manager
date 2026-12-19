@@ -54,4 +54,9 @@
     <string name="home_one_row">Bir sıra</string>
     <string name="home_grid_of_four">Dördlü cədvəl</string>
     <string name="home_layout_note">Hər dəyişiklik əsas səhifədə dərhal görünür. Eyni seçimlər Ayarlarda da var.</string>
+    <string name="home_update_out">Cibim %1$s çıxıb</string>
+    <string name="home_update_current">Hazırkı versiya %1$s</string>
+    <string name="home_tours_start">%1$d qısa tur · %2$s ilə başlayın</string>
+    <string name="home_tours_next">%1$d / %2$d qısa tur · növbəti: %3$s</string>
+    <string name="home_tours_hide">Əsas səhifədən gizlət</string>
 </resources>

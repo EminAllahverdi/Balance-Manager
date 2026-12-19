@@ -110,9 +110,9 @@ fun LoansRoute(onBack: () -> Unit, onOpenTransaction: (Long) -> Unit = {}, viewM
         LoansSheet.New -> NewEntrySheet(viewModel)
         // On a loan's page the editor is its Settings tab, not a sheet.
         is LoansSheet.Loan -> if (state.page == null) LoanEditorSheet(sheet.draft, state, viewModel)
-        is LoansSheet.NewDebt -> DebtEditorSheet(sheet.draft, state, viewModel)
-        is LoansSheet.NewBill -> BillEditorSheet(sheet.draft, state, viewModel)
-        is LoansSheet.Pay -> PaySheet(sheet.draft, state, viewModel)
+        is LoansSheet.NewDebt -> DebtPage(sheet.draft, state, viewModel)
+        is LoansSheet.NewBill -> BillPage(sheet.draft, state, viewModel)
+        is LoansSheet.Pay -> PayPage(sheet.draft, state, viewModel)
         is LoansSheet.Rename -> RenameSheet(sheet, state, viewModel)
         null -> Unit
     }

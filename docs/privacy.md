@@ -1,6 +1,6 @@
 # Privacy policy
 
-Cibim is a personal money tracker for Android. Last updated 1 November 2026.
+Cibim is a personal money tracker for Android. Last updated 19 December 2026.
 
 ## Your data stays on your phone
 
@@ -22,6 +22,10 @@ This is off until you turn it on and give the permission in Android's settings. 
 ## Adding by voice
 
 The microphone is used only while you add an entry by voice, after you've allowed it. Android's own speech recognition, the one your phone's keyboard uses, turns what you say into text. Depending on the phone and the language, that happens on the phone or with Google's recognition service. The app keeps only the text, to fill in the entry you then check and save. No recording is kept.
+
+## Checking for a newer version
+
+Once a day at most, when you open the app, it asks GitHub, where Cibim is published, for the newest release and what it brings. Only GitHub's public list of releases is read. Nothing about you or your data is sent; GitHub sees the request come from your phone's internet address, as any website would. Download opens the new version in your browser.
 
 ## Files you choose
 

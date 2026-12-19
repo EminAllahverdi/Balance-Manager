@@ -43,6 +43,7 @@ The files in `core/model` that hold the trickiest rules:
 - **Google Drive backup.** It needs its own Google Cloud project with an iOS OAuth client and the `drive.appdata` scope. Nothing in this repo is needed for that, and no keys are in it. iCloud is the simpler choice if backups don't have to move between the two apps.
 - **Closing a sheet with something typed in it** asks Discard or Keep editing instead of losing it, here as on Android. In SwiftUI, `.interactiveDismissDisabled(hasUnsaved)` stops the swipe, and the question goes on the sheet's own close.
 - **App lock** is LocalAuthentication, with the passcode as backup.
+- **Updates.** Android apps from GitHub can't update themselves, so the app asks GitHub's releases whether there's a newer one. An App Store or TestFlight app has that done for it and needs no update notice; What's new and Get to know Cibim still apply.
 - **Language.** English and Azerbaijani, switched in the app as well as in iOS's per-app language setting. The texts are in each Android module's `strings.xml`, ready to move into a String Catalog. What the user typed is never translated; only the starter template comes in both languages.
 
 ## Keep the same, so the two apps stay compatible
@@ -50,8 +51,9 @@ The files in `core/model` that hold the trickiest rules:
 - **Money** is a whole number of qəpik (`Int64`), never a `Double`, and always shown with two decimals.
 - **CSV.** Export writes the columns `Date, Type, Amount, Account, To account, Category, Sub-category, For whom, Merchant, Note`, and import reads them by name in any order. This moves data between the two apps whatever each stores it in.
 - **Backups**, only if they should restore on either phone: the same SQLite schema as Room (`core/database`, version 10, migrations included) and the same zip layout (`core/backup/BackupArchive.kt`). Otherwise SwiftData is fine.
-- **Icons and colours** are stored by name and number: a category's icon is a Material Symbols name such as `shopping_cart`, and a colour is an ARGB number.
+- **Icons and colours** are stored by name and number: a category's icon is a Material Symbols name such as `shopping_cart`, and a colour is an ARGB number. Each kind of debt has a fixed icon and colour, not stored (`DebtKindStyle` in `core/designsystem`): bank loan `account_balance` #F5B544, I paid for others `groups` #2DD4BF, they paid for me `volunteer_activism` #FF7AB6, I borrowed `call_received` #4ADE9B, I lent `call_made` #5B9DFF, paying back `handshake` #8A94A3.
 - **The starter template** keeps its English names as keys, whichever language it's written in.
+- **What's new** is written once, in `app/src/main/assets/whats-new.txt`: a `## version` section per release, each line `new`, `better` or `fixed`, then the English and the Azerbaijani, split by `|`. Reading the same file keeps the two apps' notes alike, and `parseWhatsNew` in `core/model` is the reader to port.
 - **The bank reader's word lists** know no bank by name. Words for another bank go in both apps' lists, so both read it.
 
 ## Following what changes here

@@ -1,0 +1,16 @@
+# What's new, newest release first. Each release starts with "## <version>", as it is tagged without the v.
+# Each change is one line: kind | English | Azərbaycanca. Kinds: new, better, fixed (each has its own icon).
+# The app shows its own version's lines once after an update, in its language; CI puts the same lines in the
+# release on GitHub, which is where the app reads them before an update. Cibim Dev shows the top release's lines.
+# Write for the person using the app, plainly, one change per line.
+
+## 1.11.0
+new | Cibim tells you when a new version is out, and what it brings | Yeni versiya çıxanda Cibim xəbər verir və nələr gətirdiyini göstərir
+new | After each update, what's new is shown once, in your language | Hər yenilənmədən sonra yeniliklər bir dəfə, sizin dilinizdə göstərilir
+new | Get to know Cibim: short tours of what the app can do | Cibim ilə tanışlıq: tətbiqin imkanları ilə qısa turlar
+better | Adding a loan or debt: each kind says where the money goes, and opens one clear page with a keypad | Kredit və ya borc əlavə etmək: hər növ pulun hara getdiyini deyir və klaviaturalı aydın bir səhifə açır
+better | Paying back, and paying everything back at once, show what each payment counts as | Qaytarma və hamısını birdən qaytarma hər ödənişin nə sayıldığını göstərir
+better | Each kind of debt has its own colour, in Loans & debts and in + | Hər borc növünün öz rəngi var: Kreditlər və borclar bölməsində və + daxilində
+
+## 1.10.1
+fixed | A new sub-category typed in + is kept when you save | + daxilində yazılan yeni alt kateqoriya yadda saxladıqda itmir

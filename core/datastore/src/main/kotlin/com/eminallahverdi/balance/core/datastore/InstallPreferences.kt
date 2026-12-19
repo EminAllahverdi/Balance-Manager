@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -70,7 +71,54 @@ class InstallPreferences @Inject constructor(@ApplicationContext private val con
     }
 
     suspend fun setAccountantFailed() { context.installStore.edit { it[accountantFailedKey] = true } }
+
+    private val updateCheckedKey = longPreferencesKey("update_checked_at")
+    private val updateTagKey = stringPreferencesKey("update_tag")
+    private val updateUrlKey = stringPreferencesKey("update_url")
+    private val updateNotesKey = stringPreferencesKey("update_notes")
+    private val updatePublishedKey = longPreferencesKey("update_published_at")
+    private val updateLaterKey = stringPreferencesKey("update_later_tag")
+    private val whatsNewSeenKey = stringPreferencesKey("whats_new_seen")
+
+    /** The newest release GitHub had when it was last asked, and which one Later hid from Home. */
+    val update: Flow<UpdateRecord> = context.installStore.data.map {
+        UpdateRecord(
+            checkedAtMillis = it[updateCheckedKey],
+            tag = it[updateTagKey],
+            url = it[updateUrlKey],
+            notes = it[updateNotesKey].orEmpty(),
+            publishedAtMillis = it[updatePublishedKey],
+            laterTag = it[updateLaterKey],
+        )
+    }
+
+    suspend fun setUpdateChecked(atMillis: Long, tag: String?, url: String?, notes: String, publishedAtMillis: Long?) {
+        context.installStore.edit {
+            it[updateCheckedKey] = atMillis
+            if (tag == null) it.remove(updateTagKey) else it[updateTagKey] = tag
+            if (url == null) it.remove(updateUrlKey) else it[updateUrlKey] = url
+            it[updateNotesKey] = notes
+            if (publishedAtMillis == null) it.remove(updatePublishedKey) else it[updatePublishedKey] = publishedAtMillis
+        }
+    }
+
+    suspend fun setUpdateLater(tag: String) { context.installStore.edit { it[updateLaterKey] = tag } }
+
+    /** Which release's what's new this install has shown, so it shows once after each update. */
+    val whatsNewSeen: Flow<String?> = context.installStore.data.map { it[whatsNewSeenKey] }
+
+    suspend fun setWhatsNewSeen(key: String) { context.installStore.edit { it[whatsNewSeenKey] = key } }
 }
+
+/** What the last look at GitHub found: [tag] is the newest release there, whether or not it's newer than this one. */
+data class UpdateRecord(
+    val checkedAtMillis: Long? = null,
+    val tag: String? = null,
+    val url: String? = null,
+    val notes: String = "",
+    val publishedAtMillis: Long? = null,
+    val laterTag: String? = null,
+)
 
 /** Whether the accountant's copy is unlocked and on, when it last went, and whether the last try failed. */
 data class AccountantState(

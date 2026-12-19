@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.eminallahverdi.balance.core.common.Language
+import com.eminallahverdi.balance.core.data.AppUpdates
 import com.eminallahverdi.balance.core.data.EXTRA_OPEN_CONFIRM
 import com.eminallahverdi.balance.core.datastore.UserPreferencesRepository
 import com.eminallahverdi.balance.core.model.TransactionKind
@@ -34,6 +35,7 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var prefs: UserPreferencesRepository
     @Inject lateinit var appLock: AppLock
+    @Inject lateinit var updates: AppUpdates
 
     private var openRecurring by mutableStateOf(false)
     private var openConfirm by mutableStateOf(false)
@@ -84,6 +86,8 @@ class MainActivity : FragmentActivity() {
                             openConfirm = openConfirm,
                             onConfirmOpened = { openConfirm = false },
                         )
+                        // After onboarding and the lock, so a first run never sees it and nobody reads it locked out.
+                        WhatsNewOnce(updates)
                     }
                 }
             }
@@ -93,6 +97,8 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         appLock.onReturned()
+        // At most once a day, and only when the app comes to the front: no job of its own in the background.
+        updates.checkIfDue()
     }
 
     override fun onStop() {

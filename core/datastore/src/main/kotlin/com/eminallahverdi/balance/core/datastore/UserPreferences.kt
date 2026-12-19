@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.eminallahverdi.balance.core.model.SpentSpan
+import com.eminallahverdi.balance.core.model.Tour
+import com.eminallahverdi.balance.core.model.TourProgress
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -68,6 +70,8 @@ data class UserPreferences(
     /** Epoch millis of the last backup that reached Drive. */
     val lastBackupAt: Long? = null,
     val backupProblem: BackupProblem? = null,
+    /** Get to know Cibim: in the backup, so a new phone doesn't offer tours already taken. */
+    val tours: TourProgress = TourProgress(),
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
@@ -101,6 +105,8 @@ class UserPreferencesRepository @Inject constructor(private val store: DataStore
         val backupMobileData = booleanPreferencesKey("backup_mobile_data")
         val lastBackup = longPreferencesKey("last_backup_at")
         val backupProblem = stringPreferencesKey("backup_problem")
+        val toursDone = stringSetPreferencesKey("tours_done")
+        val toursHidden = booleanPreferencesKey("tours_hidden")
     }
 
     val preferences: Flow<UserPreferences> = store.data.map { p ->
@@ -130,6 +136,7 @@ class UserPreferencesRepository @Inject constructor(private val store: DataStore
             backupOnMobileData = p[K.backupMobileData] ?: false,
             lastBackupAt = p[K.lastBackup],
             backupProblem = p[K.backupProblem]?.let { runCatching { BackupProblem.valueOf(it) }.getOrNull() },
+            tours = TourProgress(p[K.toursDone].orEmpty(), p[K.toursHidden] ?: false),
         )
     }
 
@@ -163,6 +170,9 @@ class UserPreferencesRepository @Inject constructor(private val store: DataStore
     suspend fun setHomeAccountsGrid(grid: Boolean) { store.edit { it[K.homeAccountsGrid] = grid } }
     suspend fun setHomePeopleGrid(grid: Boolean) { store.edit { it[K.homePeopleGrid] = grid } }
     suspend fun dismissRepeat(key: String) { store.edit { it[K.dismissedRepeats] = it[K.dismissedRepeats].orEmpty() + key } }
+    suspend fun setTourDone(tour: Tour) { store.edit { it[K.toursDone] = it[K.toursDone].orEmpty() + tour.key } }
+    suspend fun setToursHiddenFromHome(hidden: Boolean) { store.edit { it[K.toursHidden] = hidden } }
+
     suspend fun setDriveBackup(enabled: Boolean) { store.edit { it[K.driveBackup] = enabled } }
     suspend fun setBackupOnMobileData(enabled: Boolean) { store.edit { it[K.backupMobileData] = enabled } }
     suspend fun setBackupProblem(problem: BackupProblem) { store.edit { it[K.backupProblem] = problem.name } }

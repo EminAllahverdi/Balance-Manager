@@ -437,6 +437,20 @@ class LoansViewModel @Inject constructor(
     }
 
     fun openNew() = sheet.update { LoansSheet.New }
+
+    /** The keypad on a debt's page, typing into whichever amount the open page has. */
+    fun keyAmount(key: Char) = editAmount { typedAmount(it, key) }
+    fun backspaceAmount() = editAmount { it.dropLast(1) }
+    fun clearAmount() = editAmount { "" }
+
+    private fun editAmount(change: (String) -> String) = sheet.update { open ->
+        when (open) {
+            is LoansSheet.NewDebt -> open.copy(draft = open.draft.copy(amountText = change(open.draft.amountText)))
+            is LoansSheet.NewBill -> open.copy(draft = open.draft.copy(totalText = change(open.draft.totalText)))
+            is LoansSheet.Pay -> if (open.draft.isSingle) open.copy(draft = open.draft.copy(amountText = change(open.draft.amountText))) else open
+            else -> open
+        }
+    }
     fun closeSheet() = sheet.update { null }
 
     fun newLoan() = sheet.update { LoansSheet.Loan(LoanDraft(nextDate = LocalDate.now().plusMonths(1), accountId = state.value.defaultAccountId)) }

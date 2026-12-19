@@ -54,4 +54,9 @@
     <string name="home_one_row">One row</string>
     <string name="home_grid_of_four">Grid of four</string>
     <string name="home_layout_note">Each change shows on Home straight away. The same choices are in Settings.</string>
+    <string name="home_update_out">Cibim %1$s is out</string>
+    <string name="home_update_current">Current version %1$s</string>
+    <string name="home_tours_start">%1$d short tours · start with %2$s</string>
+    <string name="home_tours_next">%1$d of %2$d short tours · next: %3$s</string>
+    <string name="home_tours_hide">Hide from Home</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.eminallahverdi.balance.navigation
 
+import com.eminallahverdi.balance.core.designsystem.component.TourSpots
+import com.eminallahverdi.balance.core.designsystem.component.tourTarget
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -44,7 +46,7 @@ internal fun ReportsRoute(onAddReceipt: (ReceiptEntry) -> Unit, onOpenCategory: 
             options = Report.entries.map { stringResource(it.label) },
             selected = shown.ordinal,
             onSelect = { shown = Report.entries[it] },
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 4.dp).tourTarget(TourSpots.REPORTS_TABS),
         )
         Box(Modifier.weight(1f)) {
             when (shown) {

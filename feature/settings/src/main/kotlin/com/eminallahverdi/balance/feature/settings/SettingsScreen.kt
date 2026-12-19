@@ -1,5 +1,7 @@
 package com.eminallahverdi.balance.feature.settings
 
+import com.eminallahverdi.balance.core.designsystem.component.TourSpots
+import com.eminallahverdi.balance.core.designsystem.component.tourTarget
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -92,12 +94,13 @@ fun SettingsRoute(
     onBack: () -> Unit,
     onOpenCatalog: () -> Unit,
     onOpenConfirm: () -> Unit,
+    onOpenTours: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var pickingTime by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        SettingsList(state, viewModel, onBack, onOpenCatalog, onOpenConfirm, onPickTime = { pickingTime = true })
+        SettingsList(state, viewModel, onBack, onOpenCatalog, onOpenConfirm, onOpenTours, onPickTime = { pickingTime = true })
         // A wrong round at the accountant copy's PIN leaves Settings, back to Home.
         AccountantEffects(onLeave = onBack)
         BtTimePickerSheet(
@@ -117,6 +120,7 @@ private fun SettingsList(
     onBack: () -> Unit,
     onOpenCatalog: () -> Unit,
     onOpenConfirm: () -> Unit,
+    onOpenTours: () -> Unit,
     onPickTime: () -> Unit,
 ) {
     val themes = ThemePreference.entries
@@ -165,11 +169,15 @@ private fun SettingsList(
                 EveningReminderRows(state, viewModel, onPickTime)
             }
             BackupSection()
+            Section(stringResource(R.string.settings_help)) {
+                HelpRows(onOpenTours)
+            }
             Section(stringResource(R.string.settings_data)) {
                 ExportRow(viewModel)
                 Divider()
                 ImportRow(viewModel)
             }
+            UpdateRow()
             VersionLine(onTap = hiltViewModel<AccountantViewModel>()::tapVersion)
         }
     }
@@ -183,8 +191,9 @@ private fun SettingsList(
 private fun VersionLine(onTap: () -> Unit) {
     val context = LocalContext.current
     val version = remember { context.appVersion() }
+    val checked = checkedLabel()
     Text(
-        version,
+        if (checked != null) "$version · $checked" else version,
         style = BtTheme.type.caption,
         color = BtTheme.colors.textMuted,
         textAlign = TextAlign.Center,
@@ -371,6 +380,7 @@ private fun BankNotificationRows(state: SettingsUiState, vm: SettingsViewModel, 
             else -> stringResource(R.string.settings_bank_apps_waiting, appNames, state.toConfirm)
         },
         onClick = { if (on && !hasAccess) explaining = true else setEnabled(!on) },
+        modifier = Modifier.tourTarget(TourSpots.SETTINGS_BANK),
     ) { BtSwitch(on, setEnabled) }
     if (on) {
         Divider()
@@ -479,11 +489,12 @@ internal fun SettingRow(
     title: String,
     caption: String? = null,
     onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
     trailing: @Composable RowScope.() -> Unit,
 ) {
     val c = BtTheme.colors
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
