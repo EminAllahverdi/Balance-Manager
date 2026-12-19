@@ -601,6 +601,18 @@ class QuickAddViewModel @Inject constructor(
         return true
     }
 
+    /** The name typed in the sub-category bar as this entry's sub-category: one already there by that name, in any case, or a new one made on save. */
+    private fun QuickAddUiState.withTypedSub(): QuickAddUiState {
+        val name = subTyped.trim()
+        val parentId = categoryId
+        val same = subCategories.firstOrNull { it.name.trim().caseKey() == name.caseKey() }
+        return when {
+            name.isEmpty() || parentId == null -> copy(typing = null)
+            same != null -> withSubCategory(same.id).copy(typing = null, subTyped = "")
+            else -> copy(newSub = NewSubCategory(parentId, name), subCategoryId = null, typing = null, subTyped = "")
+        }
+    }
+
     fun selectSubCategory(id: Long?) = _state.update { s -> s.withSubCategory(if (s.subCategoryId == id && s.newSubName == null) null else id) }
 
     private fun QuickAddUiState.withSubCategory(id: Long?): QuickAddUiState {
@@ -619,16 +631,7 @@ class QuickAddViewModel @Inject constructor(
      * Add "…": the name typed becomes this entry's sub-category, made under the picked category when the entry is saved.
      * A name already there, in any case, picks that one instead.
      */
-    fun addNewSubCategory() = _state.update { s ->
-        val name = s.subTyped.trim()
-        val parentId = s.categoryId
-        val same = s.subCategories.firstOrNull { it.name.trim().caseKey() == name.caseKey() }
-        when {
-            name.isEmpty() || parentId == null -> s.copy(typing = null)
-            same != null -> s.withSubCategory(same.id).copy(typing = null, subTyped = "")
-            else -> s.copy(newSub = NewSubCategory(parentId, name), subCategoryId = null, typing = null, subTyped = "")
-        }
-    }
+    fun addNewSubCategory() = _state.update { it.withTypedSub() }
 
     /** Tapping the new one again drops it. */
     fun clearNewSubCategory() = _state.update { it.copy(newSub = null) }
@@ -649,9 +652,12 @@ class QuickAddViewModel @Inject constructor(
     fun setNote(text: String) = _state.update { it.copy(note = text) }
     fun setDate(date: LocalDate) = _state.update { it.copy(date = date) }
     fun startTyping(text: QuickAddText) = _state.update { it.copy(typing = text) }
-    fun stopTyping() = _state.update { it.copy(typing = null) }
+    /** The keyboard going away keeps what was typed, as it does for a merchant: a sub-category's name is taken as if Add was tapped. */
+    fun stopTyping() = _state.update { if (it.typing == QuickAddText.SUB_CATEGORY) it.withTypedSub() else it.copy(typing = null) }
 
     fun save() {
+        // Save tapped while a sub-category's name is being typed takes the name first, as Add would.
+        if (_state.value.typing == QuickAddText.SUB_CATEGORY) _state.update { it.withTypedSub() }
         val s = _state.value
         val amount = s.amount ?: return
         if (!s.canSave) return
