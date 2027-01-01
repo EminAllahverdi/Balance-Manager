@@ -281,7 +281,7 @@ internal fun ReceiptScene() {
     }
 }
 
-/** Planned, 1: rent due today, Add opens + filled in, Save, and the reminder is paid. */
+/** Planned, 1: rent due today, Add opens + filled in, Add there, and the reminder is paid. */
 @Composable
 internal fun RecurringScene() {
     val c = BtTheme.colors
@@ -317,7 +317,7 @@ internal fun RecurringScene() {
                         Text(stringResource(R.string.tour_s_rent), style = BtTheme.type.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
                         Text(money(50_000), style = BtTheme.type.amountLarge, color = c.textPrimary)
                     }
-                    MiniPill(stringResource(R.string.tour_s_save), Modifier.fillMaxWidth().tapAt(t, 0.56f, c.accentOn), filled = true)
+                    MiniPill(stringResource(R.string.tour_s_add), Modifier.fillMaxWidth().tapAt(t, 0.56f, c.accentOn), filled = true)
                 }
             }
         }
@@ -428,7 +428,7 @@ internal fun VoiceScene() {
                         Text(stringResource(R.string.tour_s_cafe), style = BtTheme.type.caption, color = c.textSecondary)
                     }
                     Text(money(800), style = BtTheme.type.amountMedium, color = c.textPrimary)
-                    MiniPill(stringResource(R.string.tour_s_save), Modifier.tapAt(t, 0.66f, c.accentOn), filled = true)
+                    MiniPill(stringResource(R.string.tour_s_add), Modifier.tapAt(t, 0.66f, c.accentOn), filled = true)
                 }
             }
         }

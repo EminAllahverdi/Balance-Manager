@@ -172,7 +172,7 @@ internal fun AddScene() {
                 // The caret, blinking while it waits for keys.
                 if (((t * 30).toInt() % 2 == 0) || typed.isNotEmpty()) Box(Modifier.padding(start = 2.dp).width(2.dp).height(40.dp).background(c.accentFill))
             }
-            MiniPill(stringResource(R.string.tour_s_save), Modifier.fillMaxWidth().tapAt(t, 0.66f, c.accentOn), filled = true)
+            MiniPill(stringResource(R.string.tour_s_add), Modifier.fillMaxWidth().tapAt(t, 0.66f, c.accentOn), filled = true)
         }
         Added(t.shown(0.75f, 0.94f), stringResource(R.string.tour_s_added, money(1_240), stringResource(R.string.tour_s_groceries)))
     }

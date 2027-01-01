@@ -25,7 +25,7 @@
     <string name="tour_accounts_2_title">Money between your accounts</string>
     <string name="tour_accounts_2_body">A transfer moves money from one account to another and never counts as spending. Adjust balance puts an account right when it differs from the bank.</string>
     <string name="tour_adding_1_title">Three taps</string>
-    <string name="tour_adding_1_body">Tap +, pick the category, type the amount and save. Who it\'s for, the account and the date fill themselves in, and you can change them.</string>
+    <string name="tour_adding_1_body">Tap +, pick the category, type the amount and tap Add. Who it\'s for, the account and the date fill themselves in, and you can change them.</string>
     <string name="tour_adding_2_title">Income, transfers and debts too</string>
     <string name="tour_adding_2_body">The tabs along the top of the same sheet add income, a transfer between your accounts, or a debt.</string>
     <string name="tour_bank_1_title">Bank payments, ready to confirm</string>
@@ -49,7 +49,7 @@
     <string name="tour_quicker_1_title">Widgets</string>
     <string name="tour_quicker_1_body">Put Cibim on your home screen: the balance, today\'s spending and one-tap categories, without opening the app.</string>
     <string name="tour_quicker_2_title">Just say it</string>
-    <string name="tour_quicker_2_body">Tap the mic on the widget, or hold Cibim\'s icon and pick Add by voice. Say what you paid, and + opens filled in, ready to save.</string>
+    <string name="tour_quicker_2_body">Tap the mic on the widget, or hold Cibim\'s icon and pick Add by voice. Say what you paid, and + opens filled in, ready to add.</string>
     <string name="tour_quicker_3_title">From anywhere</string>
     <string name="tour_quicker_3_body">Add Cibim\'s tile to Quick Settings, and a swipe down adds an expense over whatever you\'re doing.</string>
 
@@ -85,7 +85,6 @@
     <string name="tour_s_bills">Bills</string>
     <string name="tour_s_car">Car</string>
     <string name="tour_s_gifts">Gifts</string>
-    <string name="tour_s_save">Save</string>
     <string name="tour_s_added">Added · %1$s %2$s</string>
     <string name="tour_s_expense">Expense</string>
     <string name="tour_s_income">Income</string>

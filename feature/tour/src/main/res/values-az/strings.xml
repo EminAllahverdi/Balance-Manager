@@ -23,7 +23,7 @@
     <string name="tour_accounts_2_title">Hesablarınız arasında pul</string>
     <string name="tour_accounts_2_body">Köçürmə pulu bir hesabdan digərinə keçirir və heç vaxt xərc sayılmır. Hesab bankdakından fərqlənəndə Balansı düzəlt onu düzəldir.</string>
     <string name="tour_adding_1_title">Üç toxunuş</string>
-    <string name="tour_adding_1_body">+ düyməsinə toxunun, kateqoriyanı seçin, məbləği yazın və yadda saxlayın. Kimin üçün olduğu, hesab və tarix özü doldurulur, istəsəniz dəyişə bilərsiniz.</string>
+    <string name="tour_adding_1_body">+ düyməsinə toxunun, kateqoriyanı seçin, məbləği yazın və «Əlavə et» düyməsinə toxunun. Kimin üçün olduğu, hesab və tarix özü doldurulur, istəsəniz dəyişə bilərsiniz.</string>
     <string name="tour_adding_2_title">Gəlir, köçürmə və borc da</string>
     <string name="tour_adding_2_body">Eyni pəncərənin yuxarısındakı bölmələr gəlir, hesablarınız arasında köçürmə və ya borc əlavə edir.</string>
     <string name="tour_bank_1_title">Bank ödənişləri, təsdiqə hazır</string>
@@ -47,7 +47,7 @@
     <string name="tour_quicker_1_title">Vidjetlər</string>
     <string name="tour_quicker_1_body">Cibim-i ana ekrana qoyun: balans, bugünkü xərclər və bir toxunuşla kateqoriyalar, tətbiqi açmadan.</string>
     <string name="tour_quicker_2_title">Sadəcə deyin</string>
-    <string name="tour_quicker_2_body">Vidjetdəki mikrofona toxunun və ya Cibim ikonunu basıb saxlayın və Səslə əlavə et seçin. Nə ödədiyinizi deyin, + doldurulmuş açılacaq, yadda saxlamağa hazır.</string>
+    <string name="tour_quicker_2_body">Vidjetdəki mikrofona toxunun və ya Cibim ikonunu basıb saxlayın və Səslə əlavə et seçin. Nə ödədiyinizi deyin, + doldurulmuş açılacaq, əlavə etməyə hazır.</string>
     <string name="tour_quicker_3_title">İstənilən yerdən</string>
     <string name="tour_quicker_3_body">Cibim düyməsini Sürətli ayarlara əlavə edin, ekranı aşağı çəkməklə nə etdiyinizdən asılı olmayaraq xərc əlavə edin.</string>
 
@@ -81,7 +81,6 @@
     <string name="tour_s_bills">Kommunal</string>
     <string name="tour_s_car">Avtomobil</string>
     <string name="tour_s_gifts">Hədiyyələr</string>
-    <string name="tour_s_save">Yadda saxla</string>
     <string name="tour_s_added">Əlavə olundu · %1$s %2$s</string>
     <string name="tour_s_expense">Xərc</string>
     <string name="tour_s_income">Gəlir</string>
