@@ -69,6 +69,85 @@ Opening + on its grid and closing it straight away doesn't ask in the code. If t
 
 **Done when:** each way in closes without asking when untouched, still asks after one change, and tests cover both.
 
+### Show me's highlight appears on its control
+
+*Asked for on 2026-12-19. A fix. No design needed.*
+
+**Asked for:** in a tour's Show me, the lit box shouldn't fly in from the top of the screen.
+
+**Now:** `SpotlightOverlay` in `feature/tour/.../Spotlight.kt` animates the box's four sides, and they start at 0 until the control's place is known. So the first box always grows out of the top left corner.
+
+**To do:**
+
+- Put the first box straight on its control, and only fade it in.
+- Keep the glide from one control to the next, when both are on the same screen.
+
+**Done when:** every tour's Show me opens with the box already in place, on a slow start too.
+
+### The Debts tour's Show me goes inside
+
+*Asked for on 2026-12-19. Design first.*
+
+**Asked for:** more than one step. It should go into Loans & debts and show a bit more.
+
+**Now:** one step, which lights the Loans & debts row on Accounts and ends there. Show me stays on the one screen a tour opens (`Tour.place` in `TourContent.kt`).
+
+**To do:**
+
+- Let Show me move to another screen between steps.
+- After the row on Accounts, open Loans & debts and light what matters there: New loan or debt, the kinds in the Add sheet, and paying someone back.
+- It has to make sense with no debts yet, and it still never changes anything.
+
+**Done when:** it walks from Accounts into Loans & debts and back out, in both languages, with and without debts.
+
+### The Reports tour's Show me covers Spending and Groceries
+
+*Asked for on 2026-12-19. Design first.*
+
+**Asked for:** Spending and Groceries as two steps, and another in Groceries for adding a receipt, by QR code or the other ways.
+
+**Now:** one step, which lights the row of tabs.
+
+**To do:**
+
+- A step on Spending, one that switches to Groceries, and one on Add a receipt there that names the ways to add one.
+- It needs the same moving between steps as the Debts tour, so build them together.
+- Add a receipt from a picture of its QR code, above, changes that sheet. Do it first, or this step has to be reworded.
+
+**Done when:** it shows both reports and where a receipt is added, in both languages.
+
+### Recurring and Planned payments use the floating +
+
+*Asked for on 2026-12-19. No design needed: it's the button Loans & debts, Groceries and Categories have. Update their boards once it's built.*
+
+**Asked for:** on both pages, the + at the top goes and the floating button takes its place. On Planned payments the Plan a payment button in the page goes too.
+
+**Now:** both pages have a + in the header, and a wide button in the page while it's empty: Add a payment on Recurring, Plan a payment on Planned (`RecurringScreen.kt`, `PlannedScreen.kt`).
+
+**To do:**
+
+- Use `FloatingAddButton` on both, and take out the header's + and Planned's wide button.
+- Recurring's wide button wasn't mentioned. Take it out as well, so the two pages match.
+- Leave room under the lists, so the button never covers the last row.
+
+**Done when:** each page has one way to add, empty or full, in both languages.
+
+### No shop and The rest can be tapped in History's ring
+
+*Asked for on 2026-12-19. A fix. No design needed.*
+
+**Asked for:** in the ring by shop, tapping No shop or The rest does nothing. They should narrow the list as the other parts do.
+
+**Now:** a part can be tapped only when it has a category or a shop (`narrows` in `SummaryRing`, `HistoryScreen.kt`), and these two have neither. The rest in the ring by category is the same.
+
+**To do:**
+
+- No shop lists the entries without one.
+- The rest lists everything that isn't a part of its own, in both rings, and the ring then splits those up.
+- Show what it's narrowed to, and let Clear undo it.
+
+**Done when:** every part of both rings narrows the list to entries that add up to its figure, with tests.
+
 ### Small things
 
 - Undo is worded two ways in Azerbaijani: Geri al on Accounts, Geri qaytar on To confirm and in +. Pick one.
@@ -87,5 +166,15 @@ Built, but only tried on the emulator or with made-up text.
 
 ## Later
 
-- **A bank loan from a screenshot** of its page in the bank's app. On hold.
-- **Wear OS.** Very last.
+In this order, once the list above is done. The owner set it on 2026-12-19.
+
+1. **Wear OS.** Talk it through before designing anything. It shouldn't be the phone app again: more of a helper to it, or mostly for information.
+2. **The iOS version.** The friend's app is on the App Store now, about 90% the same as this one, with a glass design, AI features on the user's own Claude, ChatGPT or Gemini account, and a few other things. It needs access to its code, which isn't public: ask the owner whether they have it. Then:
+   - see whether anything in it belongs here,
+   - find what would stop someone moving from one app to the other, in either direction: the database (version 11 here), the backup's layout, the CSV, and how icons and colours are stored. What has to match is in [`ios.md`](ios.md).
+3. **Google Play.** The last step. The owner needs a developer account first and wants help getting one; signing up, paying and identity checks are theirs to do. Then look at:
+   - Play's current rules for a new account, and for an app that reads notifications,
+   - the signing key: whether Play can use the one the installed app has, so it can update in place, and an OAuth client for Play's key if that's a different one, or Drive sign-in breaks,
+   - the notice about a newer version, which sends people to GitHub and shouldn't be in a Play build.
+
+On hold: **a bank loan from a screenshot** of its page in the bank's app.
