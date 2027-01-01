@@ -41,7 +41,7 @@
     <string name="receipts_delete_receipt_q">Delete this receipt?</string>
     <string name="receipts_delete_receipt_text">Its items leave the report. Your entries stay as they are.</string>
     <string name="receipts_delete">Delete</string>
-    <string name="receipts_not_ekassa">That isn\'t an e-kassa receipt\'s code. Its fiscal ID has 12 letters and digits.</string>
+    <string name="receipts_not_ekassa">That isn\'t an e-kassa receipt\'s code. If the receipt has two codes, scan the one by e-kassa.gov.az. Its fiscal ID has 12 letters and digits.</string>
     <string name="receipts_saved_already">This receipt is saved already.</string>
     <string name="receipts_asking_tax">Asking the tax service for the receipt…</string>
     <string name="receipts_tax_not_found">The tax service doesn\'t have this receipt yet. A receipt can take up to a week to get there.</string>

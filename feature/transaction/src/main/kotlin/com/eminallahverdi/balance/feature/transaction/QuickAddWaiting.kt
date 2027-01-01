@@ -48,6 +48,7 @@ import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.text
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
 import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
+import com.eminallahverdi.balance.core.model.TransactionKind
 import java.time.ZoneId
 import kotlinx.coroutines.delay
 
@@ -91,7 +92,7 @@ internal fun WaitingFromBank(state: QuickAddUiState, vm: QuickAddViewModel) {
             }
         }
         if (skipped != null) SkippedNote(skipped, vm::undoSkip)
-        if (added != null) AddedNote(added)
+        if (added != null) AddedNote(added, state.hideAmounts)
         if (waiting.isNotEmpty()) {
             Text(stringResource(R.string.quickadd_tap_to_check_or_add), style = BtTheme.type.caption, color = c.textMuted, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
         }
@@ -150,7 +151,7 @@ private fun SkipBehind(label: String) {
 @Composable
 private fun SkippedNote(item: PendingItem, onUndo: () -> Unit) {
     val c = BtTheme.colors
-    val name = item.guess.merchantName.ifBlank { item.entry.merchant.ifBlank { item.entry.source } }
+    val name = item.title()
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.quickadd_skipped, name), style = BtTheme.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
         Text(
@@ -164,13 +165,13 @@ private fun SkippedNote(item: PendingItem, onUndo: () -> Unit) {
 
 /** "Added Bravo · ₼12.40" under the list for a few seconds, while the rest still wait to be decided. */
 @Composable
-private fun AddedNote(item: PendingItem) {
+private fun AddedNote(item: PendingItem, hideAmounts: Boolean) {
     val c = BtTheme.colors
-    val name = item.guess.merchantName.ifBlank { item.entry.merchant.ifBlank { item.entry.source } }
+    val name = item.title()
     Row(Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(Icons.Rounded.Check, null, tint = c.accentText, modifier = Modifier.padding(start = 4.dp).size(16.dp))
         Text(
-            stringResource(R.string.quickadd_added, name, MoneyFormat.format(item.entry.amount)),
+            stringResource(R.string.quickadd_added, name, item.amountText(hideAmounts)),
             style = BtTheme.type.caption,
             color = c.textSecondary,
             maxLines = 1,
@@ -179,17 +180,33 @@ private fun AddedNote(item: PendingItem) {
     }
 }
 
+private val PendingItem.isWithdrawal: Boolean get() = entry.kind == TransactionKind.TRANSFER
+
+/** The shop, or Cash withdrawal: a cash machine's place isn't one. */
+@Composable
+private fun PendingItem.title(): String =
+    if (isWithdrawal) stringResource(R.string.quickadd_cash_withdrawal) else guess.merchantName.ifBlank { entry.merchant.ifBlank { entry.source } }
+
+/** Its amount, a plus before money that came in. With Home's eye closed, only spending shows. */
+private fun PendingItem.amountText(hideAmounts: Boolean): String = when {
+    hideAmounts && entry.kind != TransactionKind.EXPENSE -> MoneyFormat.HIDDEN
+    entry.kind == TransactionKind.INCOME -> "+" + MoneyFormat.format(entry.amount)
+    else -> MoneyFormat.format(entry.amount)
+}
+
 @Composable
 private fun WaitingRow(item: PendingItem, state: QuickAddUiState, vm: QuickAddViewModel) {
     val c = BtTheme.colors
     val guess = item.guess
     val category = state.allCategories.firstOrNull { it.id == guess.categoryId }
-    val account = state.accounts.firstOrNull { it.id == guess.accountId }
+    val account = state.accounts.firstOrNull { it.id == guess.accountId }?.name
+    val toAccount = state.accounts.firstOrNull { it.id == guess.toAccountId }?.name
     val posted = item.entry.postedAt.atZone(ZoneId.systemDefault())
     val caption = listOfNotNull(
-        stringResource(R.string.quickadd_suggested).takeIf { guess.isSuggested },
+        stringResource(R.string.quickadd_suggested).takeIf { guess.isSuggested && !item.isWithdrawal },
         category?.name,
-        account?.name,
+        // A withdrawal says which way it goes, as on To confirm.
+        if (item.isWithdrawal && account != null && toAccount != null) "$account → $toAccount" else account,
         DateLabels.timeOfDay(posted.hour * 60 + posted.minute),
     ).joinToString(" · ")
     // Adding as it is needs everything To confirm's Confirm needs; anything short of that is opened to fill in.
@@ -201,17 +218,17 @@ private fun WaitingRow(item: PendingItem, state: QuickAddUiState, vm: QuickAddVi
     ) {
         // Who it's for, on the tile's corner, as on To confirm.
         TileWithPerson(state.people.firstOrNull { it.id == guess.personId }.takeIf { category != null }) {
-            if (category != null) CategoryTile(category.icon, category.color) else CategoryTile("account_balance", BANK_TILE)
+            if (category != null) CategoryTile(category.icon, category.color) else CategoryTile(if (item.isWithdrawal) "swap_horiz" else "account_balance", BANK_TILE)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(guess.merchantName.ifBlank { item.entry.merchant.ifBlank { item.entry.source } }, style = BtTheme.type.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title(), style = BtTheme.type.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(caption, style = BtTheme.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Why it was guessed so, to judge it before adding it as it is.
             guess.reason?.takeIf { guess.isSuggested && category != null }?.let { reason ->
                 Text(reason.text(), style = BtTheme.type.caption, color = c.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        Text(MoneyFormat.format(item.entry.amount), style = BtTheme.type.amountSmall, color = c.textPrimary)
+        Text(item.amountText(state.hideAmounts), style = BtTheme.type.amountSmall, color = if (item.entry.kind == TransactionKind.INCOME) c.moneyIncome else c.textPrimary)
         if (canAdd) {
             BtChip(
                 text = stringResource(R.string.quickadd_add),

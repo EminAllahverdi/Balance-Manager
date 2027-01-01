@@ -4,6 +4,6 @@
         <!-- Play services fetches the text reader and the scanner when the app is installed, not at the first scan. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="ocr,barcode_ui" />
+            android:value="ocr,barcode,barcode_ui" />
     </application>
 </manifest>

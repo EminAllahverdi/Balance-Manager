@@ -7,8 +7,9 @@ android {
 }
 
 dependencies {
-    // Both run in Google Play services, free and without a key: the scanner needs no camera permission, and text is read on the phone.
+    // These run in Google Play services, free and without a key: the scanner needs no camera permission, and text is read on the phone.
     implementation(libs.play.services.code.scanner)
     implementation(libs.play.services.text.recognition)
+    implementation(libs.play.services.barcode.scanning)
     implementation(libs.androidx.activity.compose)
 }

@@ -230,6 +230,9 @@ interface PendingEntryDao {
 
     @Query("SELECT * FROM pending_entry WHERE id = :id") suspend fun get(id: Long): PendingEntryEntity?
 
+    /** Everything from these days, whatever became of it: where a cancelled payment is looked for. */
+    @Query("SELECT * FROM pending_entry WHERE posted_at BETWEEN :from AND :until") suspend fun between(from: Long, until: Long): List<PendingEntryEntity>
+
     /** Returns -1 for a notification already seen. */
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(entry: PendingEntryEntity): Long
 
@@ -269,7 +272,8 @@ interface ReceiptDao {
     @Query("SELECT * FROM receipt ORDER BY date DESC, id DESC")
     fun observeAll(): Flow<List<ReceiptWithItems>>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM receipt WHERE fiscal_id = :fiscalId)") suspend fun exists(fiscalId: String): Boolean
+    /** A QR code's ID is longer than the printed one, which is its first 12 characters, so those decide whether it's the same receipt. */
+    @Query("SELECT EXISTS(SELECT 1 FROM receipt WHERE substr(fiscal_id, 1, 12) = substr(:fiscalId, 1, 12))") suspend fun exists(fiscalId: String): Boolean
     @Insert suspend fun insert(receipt: ReceiptEntity): Long
     @Insert suspend fun insertItems(items: List<ReceiptItemEntity>)
     @Query("DELETE FROM receipt WHERE id = :id") suspend fun delete(id: Long)

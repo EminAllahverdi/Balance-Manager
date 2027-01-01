@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +97,8 @@ fun HistoryRoute(onOpen: (Long) -> Unit, onBack: (() -> Unit)? = null, viewModel
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Held here, not read back from the filter: results arrive off the main thread, and typing must not wait for them.
     var query by rememberSaveable { mutableStateOf("") }
+    // Brought back after Android stopped the app in the background, the field has its text and the filter doesn't yet.
+    LaunchedEffect(Unit) { if (query.isNotEmpty()) viewModel.setQuery(query) }
     var sheet by rememberSaveable { mutableStateOf<FilterSheet?>(null) }
     val actions = rememberRowActions(onOpen, viewModel::delete, state.hideAmounts)
     sheet?.let { HistoryFilterSheet(it, state, viewModel, onClose = { sheet = null }) }

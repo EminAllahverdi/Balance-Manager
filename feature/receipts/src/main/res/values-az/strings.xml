@@ -40,7 +40,7 @@
     <string name="receipts_delete_receipt_q">Bu çek silinsin?</string>
     <string name="receipts_delete_receipt_text">Məhsulları hesabatdan çıxacaq. Əməliyyatlarınız olduğu kimi qalır.</string>
     <string name="receipts_delete">Sil</string>
-    <string name="receipts_not_ekassa">Bu, e-kassa çekinin kodu deyil. Fiskal ID 12 hərf və rəqəmdən ibarətdir.</string>
+    <string name="receipts_not_ekassa">Bu, e-kassa çekinin kodu deyil. Çekdə iki kod varsa, e-kassa.gov.az yanındakını skan edin. Fiskal ID 12 hərf və rəqəmdən ibarətdir.</string>
     <string name="receipts_saved_already">Bu çek artıq yadda saxlanılıb.</string>
     <string name="receipts_asking_tax">Çek vergi xidmətindən soruşulur…</string>
     <string name="receipts_tax_not_found">Vergi xidmətində bu çek hələ yoxdur. Çekin ora çatması bir həftəyədək çəkə bilər.</string>

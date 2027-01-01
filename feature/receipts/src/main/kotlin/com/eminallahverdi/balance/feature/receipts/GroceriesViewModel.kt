@@ -22,24 +22,19 @@ import com.eminallahverdi.balance.core.model.GroceryReport
 import com.eminallahverdi.balance.core.model.Money
 import com.eminallahverdi.balance.core.model.ParsedReceipt
 import com.eminallahverdi.balance.core.model.Receipt
-import com.eminallahverdi.balance.core.model.TextPiece
 import com.eminallahverdi.balance.core.model.TransactionKind
 import com.eminallahverdi.balance.core.model.caseKey
 import com.eminallahverdi.balance.core.model.fiscalIdFrom
+import com.eminallahverdi.balance.core.model.fiscalIdInLink
 import com.eminallahverdi.balance.core.model.groceryReport
 import com.eminallahverdi.balance.core.model.parseReceiptText
 import com.eminallahverdi.balance.core.model.rowsFrom
 import com.eminallahverdi.balance.core.model.sum
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,7 +46,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /** Where adding a receipt stands. Each step says what's happening, and a problem says what to do about it. */
@@ -87,13 +81,6 @@ internal fun groceriesCategory(categories: List<Category>): Category? {
 }
 
 private const val MONTHS_COMPARED = 12L
-
-/** The width a narrow receipt picture is enlarged to before it's read: e-kassa's is 350 pixels, too small to read well. */
-private const val READ_WIDTH = 1050
-
-/** How tall a strip is read at once, and how much strips overlap so a line cut by one is whole in the next. */
-private const val STRIP_HEIGHT = 1600
-private const val STRIP_OVERLAP = 120
 
 @HiltViewModel
 class GroceriesViewModel @Inject constructor(
@@ -151,7 +138,7 @@ class GroceriesViewModel @Inject constructor(
             }
             scan.value = ScanState.Working(uiText(R.string.receipts_asking_tax))
             scan.value = when (val found = receipts.lookUp(fiscalId)) {
-                is ReceiptLookup.Found -> read(BitmapFactory.decodeByteArray(found.image, 0, found.image.size), fiscalId)
+                is ReceiptLookup.Found -> read(found.picture(), fiscalId)
                 ReceiptLookup.NotFound -> ScanState.Problem(uiText(R.string.receipts_tax_not_found), fiscalId)
                 ReceiptLookup.Refused -> ScanState.Problem(uiText(R.string.receipts_tax_refused), fiscalId)
                 ReceiptLookup.Offline -> ScanState.Problem(uiText(R.string.receipts_tax_offline), fiscalId)
@@ -159,14 +146,32 @@ class GroceriesViewModel @Inject constructor(
         }
     }
 
-    /** A photo or screenshot of the receipt, read on the phone. */
+    /**
+     * A photo or screenshot of the receipt. When its QR code can be made out, the tax service is asked first: a long receipt
+     * rarely fits in one photo, and its answer has every item. Without one, or without an answer, the photo itself is read.
+     */
     fun readPhoto(uri: Uri) {
         viewModelScope.launch {
             scan.value = ScanState.Working(uiText(R.string.receipts_reading_receipt))
             val bitmap = runCatching { upright(uri) }.getOrNull()
-            scan.value = if (bitmap == null) ScanState.Problem(uiText(R.string.receipts_couldnt_open_picture)) else read(bitmap, fiscalId = null)
+            if (bitmap == null) {
+                scan.value = ScanState.Problem(uiText(R.string.receipts_couldnt_open_picture))
+                return@launch
+            }
+            val fiscalId = runCatching { codesIn(bitmap) }.getOrDefault(emptyList()).firstNotNullOfOrNull(::fiscalIdInLink)
+            if (fiscalId != null && receipts.exists(fiscalId)) {
+                scan.value = ScanState.Problem(uiText(R.string.receipts_saved_already))
+                return@launch
+            }
+            val official = fiscalId?.let {
+                scan.value = ScanState.Working(uiText(R.string.receipts_asking_tax))
+                (receipts.lookUp(it) as? ReceiptLookup.Found)?.picture()
+            }
+            scan.value = read(official ?: bitmap, fiscalId)
         }
     }
+
+    private fun ReceiptLookup.Found.picture(): Bitmap? = BitmapFactory.decodeByteArray(image, 0, image.size)
 
     /**
      * A camera saves a photo the way the sensor sees it and notes which way up it goes. Text recognition reads the
@@ -197,47 +202,6 @@ class GroceriesViewModel @Inject constructor(
         val parsed = parseReceiptText(rows)
         if (parsed.items.isEmpty()) return ScanState.Problem(uiText(R.string.receipts_no_items_read), fiscalId ?: parsed.fiscalId)
         return ScanState.Review(parsed, parsed.store.orEmpty(), fiscalId ?: parsed.fiscalId, bitmap)
-    }
-
-    /** Text recognition on the phone, line by line with where each line sits, so columns can be put back into rows. */
-    /**
-     * The text on a receipt, in pieces with where each sits. e-kassa's picture is narrow and very tall, and text
-     * recognition reads small type badly and shrinks a tall picture, so it's enlarged to a readable width and read in
-     * strips that overlap a little; a line in an overlap is kept from one strip only.
-     */
-    private suspend fun readPieces(bitmap: Bitmap): List<TextPiece> = withContext(Dispatchers.Default) {
-        val scale = if (bitmap.width < READ_WIDTH) READ_WIDTH.toFloat() / bitmap.width else 1f
-        val big = if (scale > 1f) Bitmap.createScaledBitmap(bitmap, READ_WIDTH, (bitmap.height * scale).toInt(), true) else bitmap
-        val pieces = mutableListOf<TextPiece>()
-        var top = 0
-        while (top < big.height) {
-            val height = minOf(STRIP_HEIGHT, big.height - top)
-            val strip = Bitmap.createBitmap(big, 0, top, big.width, height)
-            // Keep a line from the strip it's most inside: the overlap's first half belongs to the strip above.
-            val from = if (top == 0) 0 else top + STRIP_OVERLAP / 2
-            val until = if (top + height >= big.height) Int.MAX_VALUE else top + height - STRIP_OVERLAP / 2
-            recognise(strip).map { it.copy(top = it.top + top, bottom = it.bottom + top) }
-                .filter { (it.top + it.bottom) / 2 in from until until }
-                .let(pieces::addAll)
-            if (strip !== big) strip.recycle()
-            if (top + height >= big.height) break
-            top += height - STRIP_OVERLAP
-        }
-        if (big !== bitmap) big.recycle()
-        pieces
-    }
-
-    private suspend fun recognise(bitmap: Bitmap): List<TextPiece> = suspendCancellableCoroutine { done ->
-        val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        reader.process(InputImage.fromBitmap(bitmap, 0))
-            .addOnSuccessListener { text ->
-                done.resume(text.textBlocks.flatMap { it.lines }.mapNotNull { line -> line.boundingBox?.let { TextPiece(it.left, it.top, it.right, it.bottom, line.text) } })
-                reader.close()
-            }
-            .addOnFailureListener {
-                done.resumeWithException(it)
-                reader.close()
-            }
     }
 
     fun renameStore(name: String) = scan.update { (it as? ScanState.Review)?.copy(store = name) ?: it }

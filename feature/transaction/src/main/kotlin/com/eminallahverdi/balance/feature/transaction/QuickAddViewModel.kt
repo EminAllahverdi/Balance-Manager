@@ -138,6 +138,8 @@ data class QuickAddUiState(
     val skipped: PendingItem? = null,
     /** A bank entry just added from the list while others still wait, named for a few seconds; the sheet stays open for them. */
     val added: PendingItem? = null,
+    /** The eye on Home hides what came in and what moved here too, as it does on To confirm. Spending always shows. */
+    val hideAmounts: Boolean = false,
     val saved: Boolean = false,
     /** What was typed when this entry opened, filled in or not; anything typed since makes closing ask first. */
     val typedAtStart: QuickAddTyped? = null,
@@ -165,11 +167,16 @@ data class QuickAddUiState(
     val hasUnsaved: Boolean get() = !loading && !saved && typedAtStart != null && typed != typedAtStart
 
     /**
-     * What the bank sent of this tab's kind, offered on a new entry's grid: the payment just made is usually there already,
-     * so it's checked and added rather than typed again.
+     * What the bank sent, offered on a new entry's grid: the payment just made is usually there already, so it's checked
+     * and added rather than typed again. Expense, which + opens on, has all of it, cash withdrawals and money received too,
+     * so it's as many as the widget's badge says. A withdrawal has nowhere else: Transfer has no grid to list it above.
      */
     val waitingHere: List<PendingItem>
-        get() = if (editing != null || pending != null || payment != null || spoken != null) emptyList() else waiting.filter { it.entry.kind == kind }
+        get() = when {
+            editing != null || pending != null || payment != null || spoken != null -> emptyList()
+            kind == TransactionKind.EXPENSE -> waiting
+            else -> waiting.filter { it.entry.kind == kind }
+        }
     val amount: Money? get() = Money.parse(amountText)?.takeIf { it.minor > 0 }
 
     /**
@@ -261,6 +268,7 @@ class QuickAddViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { debtRepository.debts.collect { all -> _state.update { it.copy(debts = all) } } }
+        viewModelScope.launch { prefs.preferences.collect { p -> _state.update { it.copy(hideAmounts = p.hideAmountsInApp) } } }
         viewModelScope.launch { recurring.payments.collect { all -> _state.update { it.copy(loans = all.filter { p -> p.loan != null && !p.isFinished }) } } }
         viewModelScope.launch {
             bankAlerts.items(Instant.now()).collect { items -> _state.update { it.copy(waiting = items.filter { item -> item.entry.status == PendingStatus.WAITING }) } }

@@ -1,11 +1,66 @@
 package com.eminallahverdi.balance.core.model
 
 import com.google.common.truth.Truth.assertThat
+import java.time.Instant
 import org.junit.Test
 
 /** The shops, cards and sums here are invented to cover the shapes banks use. None is a real notification. */
 class BankAlertTest {
     private fun parse(text: String, title: String = "Bank", appName: String = "") = parseBankNotification(title, text, appName)
+
+    private val noon = Instant.parse("2026-12-20T12:00:00Z")
+
+    private fun payment(id: Long, amount: Long, merchant: String = "DONER EVI", card: String = "1234", minutes: Long = 0, status: PendingStatus = PendingStatus.WAITING) =
+        PendingEntry(id, "x$id", "Bank", Money(amount), TransactionKind.EXPENSE, merchant, noon.plusSeconds(minutes * 60), status, cardEnding = card)
+
+    @Test fun `a cancelled or declined payment says so, in any of the languages`() {
+        val texts = listOf(
+            "DONER EVI\nKart: **1234\nBalans: 90.00₼" to "💸 Ləğv edildi: 18.50₼",
+            "Əməliyyat ləğv olundu: 18.50 AZN, DONER EVI, Kart: *1234" to "Bank",
+            "İmtina: 18.50 AZN, DONER EVI, Kart: *1234" to "Bank",
+            "DONER EVI, *1234. Ödəniş uğursuz oldu: 18.50₼" to "Bank",
+            "Geri qaytarma: +18.50₼, DONER EVI, Kart: *1234" to "Bank",
+            "Transaction declined: 18.50 AZN, DONER EVI, card *1234" to "Bank",
+            "Отмена: 18.50 AZN, DONER EVI, карта *1234" to "Bank",
+        )
+        texts.forEach { (text, title) ->
+            val alert = parse(text, title)!!
+            assertThat(alert.undoes).isEqualTo(Undoes.IN_WORDS)
+            assertThat(alert.amount).isEqualTo(Money(18_50))
+            assertThat(alert.merchant).isEqualTo("DONER EVI")
+            assertThat(alert.cardEnding).isEqualTo("1234")
+        }
+    }
+
+    @Test fun `a card payment with a plus is one coming back, a transfer with a plus isn't`() {
+        assertThat(parse("DONER EVI\nKart: **1234", "💸 Ödəniş: +18.50₼")!!.undoes).isEqualTo(Undoes.BY_SIGN)
+        assertThat(parse("DONER EVI\nKart: **1234", "💸 Ödəniş: -18.50₼")!!.undoes).isNull()
+        assertThat(parse("ABB MOBILE\nKart: **1234", "💸 Köçürmə: +5.50₼")!!.undoes).isNull()
+        assertThat(parse("Payment received 20.00 AZN, SAM, card *1234")!!.undoes).isNull()
+    }
+
+    @Test fun `paying a loan back isn't a payment given back`() {
+        assertThat(parse("Kreditin qaytarılması: 100.00 AZN, Kart: *1234")!!.undoes).isNull()
+    }
+
+    @Test fun `a cancellation finds the payment it's about`() {
+        val cancelled = BankAlert(Money(18_50), TransactionKind.EXPENSE, "DONER EVI", "1234", Undoes.IN_WORDS)
+        val first = payment(1, 18_50, minutes = -2)
+        val again = payment(2, 18_50, minutes = 3)
+        val older = payment(3, 18_50, minutes = -600)
+        // The newest before it: paying again after a refusal is a payment of its own.
+        assertThat(paymentUndoneBy(cancelled, noon, listOf(again, older, first))).isEqualTo(first)
+        assertThat(paymentUndoneBy(cancelled, noon, listOf(payment(4, 18_60)))).isNull()
+        assertThat(paymentUndoneBy(cancelled, noon, listOf(payment(4, 18_50, card = "9999")))).isNull()
+        assertThat(paymentUndoneBy(cancelled, noon, listOf(payment(4, 18_50, merchant = "YASHIL BAZAR")))).isNull()
+        assertThat(paymentUndoneBy(cancelled, noon, listOf(payment(4, 18_50, status = PendingStatus.SKIPPED)))).isNull()
+        // A cancellation that names no shop or card still says which amount.
+        assertThat(paymentUndoneBy(cancelled.copy(merchant = "", cardEnding = ""), noon, listOf(first))).isEqualTo(first)
+        // One only its sign gives away has to name both.
+        assertThat(paymentUndoneBy(cancelled.copy(merchant = "", undoes = Undoes.BY_SIGN), noon, listOf(first))).isNull()
+        assertThat(paymentUndoneBy(cancelled.copy(undoes = Undoes.BY_SIGN), noon, listOf(first))).isEqualTo(first)
+        assertThat(paymentUndoneBy(cancelled.copy(undoes = null), noon, listOf(first))).isNull()
+    }
 
     @Test fun `reads a payment with the balance after it`() {
         val alert = parse("Ödəniş: 12.40 AZN, BRAVO SUPERMARKET, Kart: *1234, Balans: 533.12 AZN")!!

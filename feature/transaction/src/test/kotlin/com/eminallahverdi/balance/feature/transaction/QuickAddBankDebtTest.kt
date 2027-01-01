@@ -54,6 +54,14 @@ class QuickAddBankDebtTest {
         debts = debts,
     )
 
+    @Test fun `+ opens with everything the badge counts, a cash withdrawal and money received included`() {
+        val all = listOf(bill, fromSam, entry(TransactionKind.TRANSFER, "ATM 12", amount = 70_00)).map { PendingItem(it, EntryGuess(merchantName = "", categoryId = null, personId = null, accountId = 1, isKnown = false)) }
+        val fresh = QuickAddUiState(loading = false, waiting = all)
+        assertThat(fresh.waitingHere).isEqualTo(all)
+        assertThat(fresh.copy(kind = TransactionKind.INCOME).waitingHere.map { it.entry }).containsExactly(fromSam)
+        assertThat(opened.copy(waiting = all).waitingHere).isEmpty()
+    }
+
     @Test fun `money that left can be a bill or a loan made, never money borrowed or paid for me`() {
         assertThat(newDebtsFor(BankFlow.OUT)).containsExactly(DebtType.PAID_FOR_OTHERS, DebtType.LENT)
     }

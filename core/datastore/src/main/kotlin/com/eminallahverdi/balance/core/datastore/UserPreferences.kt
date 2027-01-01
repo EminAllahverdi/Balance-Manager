@@ -10,7 +10,6 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.eminallahverdi.balance.core.model.SpentSpan
 import com.eminallahverdi.balance.core.model.Tour
 import com.eminallahverdi.balance.core.model.TourProgress
 import dagger.Module
@@ -53,11 +52,6 @@ data class UserPreferences(
     val bankApps: Set<String> = emptySet(),
     /** Packages seen sending notifications, to pick [bankApps] from. Only the names, and only while bank notifications are on. */
     val seenApps: Set<String> = emptySet(),
-    /** Home's card shows the month's pie chart instead of the balance. */
-    val homeChart: Boolean = false,
-    val homeChartIncome: Boolean = false,
-    /** What Home's Spent and Income cover on the month that's running. */
-    val homeSpentSpan: SpentSpan = SpentSpan.MONTH,
     /** Home shows the accounts four at a time, in a grid that pages sideways, instead of one row. */
     val homeAccountsGrid: Boolean = false,
     /** Home shows the people who spent four at a time in a grid of two by two, instead of one row of four. Either pages sideways. */
@@ -95,9 +89,6 @@ class UserPreferencesRepository @Inject constructor(private val store: DataStore
         val voiceLanguage = stringPreferencesKey("voice_language")
         val bankApps = stringSetPreferencesKey("bank_apps")
         val seenApps = stringSetPreferencesKey("seen_apps")
-        val homeChart = booleanPreferencesKey("home_chart")
-        val homeChartIncome = booleanPreferencesKey("home_chart_income")
-        val homeSpentSpan = stringPreferencesKey("home_spent_span")
         val homeAccountsGrid = booleanPreferencesKey("home_accounts_grid")
         val homePeopleGrid = booleanPreferencesKey("home_people_grid")
         val dismissedRepeats = stringSetPreferencesKey("dismissed_repeats")
@@ -126,9 +117,6 @@ class UserPreferencesRepository @Inject constructor(private val store: DataStore
             voiceLanguage = p[K.voiceLanguage] ?: "en-US",
             bankApps = p[K.bankApps].orEmpty(),
             seenApps = p[K.seenApps].orEmpty(),
-            homeChart = p[K.homeChart] ?: false,
-            homeChartIncome = p[K.homeChartIncome] ?: false,
-            homeSpentSpan = p[K.homeSpentSpan]?.let { runCatching { SpentSpan.valueOf(it) }.getOrNull() } ?: SpentSpan.MONTH,
             homeAccountsGrid = p[K.homeAccountsGrid] ?: false,
             homePeopleGrid = p[K.homePeopleGrid] ?: false,
             dismissedRepeats = p[K.dismissedRepeats].orEmpty(),
@@ -164,9 +152,6 @@ class UserPreferencesRepository @Inject constructor(private val store: DataStore
         store.edit { it[K.bankApps] = if (enabled) it[K.bankApps].orEmpty() + packageName else it[K.bankApps].orEmpty() - packageName }
     }
     suspend fun addSeenApps(packages: Set<String>) { store.edit { it[K.seenApps] = it[K.seenApps].orEmpty() + packages } }
-    suspend fun setHomeChart(enabled: Boolean) { store.edit { it[K.homeChart] = enabled } }
-    suspend fun setHomeChartIncome(income: Boolean) { store.edit { it[K.homeChartIncome] = income } }
-    suspend fun setHomeSpentSpan(span: SpentSpan) { store.edit { it[K.homeSpentSpan] = span.name } }
     suspend fun setHomeAccountsGrid(grid: Boolean) { store.edit { it[K.homeAccountsGrid] = grid } }
     suspend fun setHomePeopleGrid(grid: Boolean) { store.edit { it[K.homePeopleGrid] = grid } }
     suspend fun dismissRepeat(key: String) { store.edit { it[K.dismissedRepeats] = it[K.dismissedRepeats].orEmpty() + key } }

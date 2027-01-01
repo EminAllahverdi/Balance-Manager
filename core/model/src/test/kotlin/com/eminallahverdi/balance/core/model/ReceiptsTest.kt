@@ -146,6 +146,76 @@ class ReceiptsTest {
         assertThat(receipt.isComplete).isTrue()
     }
 
+    /**
+     * e-kassa's columns are narrow: a number that doesn't fit leaves its last digit on the row below, and a long name carries
+     * on there too. As text recognition read two real ones, with invented items.
+     */
+    private val cutColumns = listOf(
+        "Product Quantity Price Total",
+        "ALMA SIRESI NOVBAHAR 1.000 3.79 3.79", "*VAT: 18%",
+        "NUGGETS TOYUQ 2.000 5.99 11.9", "*VAT: 18% 8",
+        "PECENYE SUMQAYIT A 1.000 33.15 33.1", "G 5", "*VAT: 18%",
+        "SOKOLAD BAKI 200G 1.000 12.99 12.9", "R 9", "*VAT: 18%",
+        "KONFET SEHER 1.000 25.00 25.0", "*VAT: 18%",
+        "KARTOF TOR 3 KG 2.990 1.98 5.95", "*Trade markup: 18%",
+        "KEKS LALE 5ED 150QR (pc) 1 4.79 4.79", "SADE", "*VAT: 18%",
+        "TENDIR COREK I (pc) 1 1.10 1.10", "RI ED", "*VAT-exempt",
+        "DANA TIKE (kg) 2.108 27.9 59.0", "*VAT-exempt 0",
+        "Total 157.75", "*VAT 18% = 20.00 98.75", "*Total tax = 20.00",
+    )
+
+    @Test fun `a number cut by its column takes its last digit from the row below`() {
+        val receipt = parseReceiptText(cutColumns)
+        assertThat(receipt.items.map { it.total.minor }).containsExactly(3_79L, 11_98L, 33_15L, 12_99L, 25_00L, 5_95L, 4_79L, 1_10L, 59_00L).inOrder()
+        assertThat(receipt.items.map { it.quantityMilli }).containsExactly(1000L, 2000L, 1000L, 1000L, 1000L, 2990L, 1000L, 1000L, 2108L).inOrder()
+        // One of its two digits was read, and the quantity gives the other.
+        assertThat(receipt.items.last().price).isEqualTo(Money(27_99))
+        assertThat(receipt.total).isEqualTo(Money(157_75))
+        assertThat(receipt.isComplete).isTrue()
+    }
+
+    @Test fun `a name cut by its column is put back together`() {
+        assertThat(parseReceiptText(cutColumns).items.map { it.name }).containsExactly(
+            "ALMA SIRESI NOVBAHAR", "NUGGETS TOYUQ", "PECENYE SUMQAYIT AG", "SOKOLAD BAKI 200GR", "KONFET SEHER", "KARTOF TOR 3 KG",
+            "KEKS LALE 5ED 150QR SADE", "TENDIR COREK IRI ED", "DANA TIKE (kg)",
+        ).inOrder()
+    }
+
+    @Test fun `a cut digit that wasn't read is worked out from the quantity`() {
+        val receipt = parseReceiptText(listOf("NUGGETS TOYUQ 2.000 5.99 11.9", "*VAT: 18%", "Total 11.98"))
+        assertThat(receipt.items.single().total).isEqualTo(Money(11_98))
+    }
+
+    @Test fun `both of an item's numbers can be cut`() {
+        val receipt = parseReceiptText(listOf("PENDIR HOLLAND (pc) 1 18.9 18.9", "*VAT: 18% 5 5", "ET QIYME (pc) 1 118. 118.", "*VAT-exempt 40 40", "Total 137.35"))
+        assertThat(receipt.items.map { it.total }).containsExactly(Money(18_95), Money(118_40)).inOrder()
+        assertThat(receipt.isComplete).isTrue()
+    }
+
+    @Test fun `a cut total never leaves its quantity and price to make an item`() {
+        // 2.000 and 5.99 would be three at 2.00, off by a qəpik.
+        val receipt = parseReceiptText(listOf("NUGGETS TOYUQ 2.000 5.99 1?.9", "Total 11.98"))
+        assertThat(receipt.items).isEmpty()
+    }
+
+    @Test fun `a till that writes money with one decimal is left as it is`() {
+        val receipt = parseReceiptText(listOf("Su 2 1.5 3.0", "Çörək 1 0.6 0.6", "Cəmi 3.6"))
+        assertThat(receipt.items.map { it.total }).containsExactly(Money(3_00), Money(60)).inOrder()
+    }
+
+    @Test fun `a name under its numbers, as some tills print them`() {
+        // As read off a photo of the paper, where the tax line's letters came out wrong, with invented items.
+        val rows = listOf(
+            "ET DUKANI", "2100000000011 2.000 əd 1,20 2,40", "QATIQ KENDIR", "* OOV-dan Azad",
+            "2100000000028 1.000 əd 0,07 0,07", "MAGAZA PAKETI BOYUK", "OOV 18%",
+            "Yekun məbləğ: 2,47", "ƏDV 18% 0,01 0,07", "Mağaza: Yaşıl Bazar",
+        )
+        val receipt = parseReceiptText(rows)
+        assertThat(receipt.items.map { it.name }).containsExactly("QATIQ KENDIR", "MAGAZA PAKETI BOYUK").inOrder()
+        assertThat(receipt.isComplete).isTrue()
+        assertThat(receipt.store).isEqualTo("Yaşıl Bazar")
+    }
+
     @Test fun `numbers in a header don't make an item when a count is worked out`() {
         val receipt = parseReceiptText(listOf("Çek nömrəsi: 104 1248 ECR: 75", "Növbə: 5 10","Çörək 1 0.60 0.60", "Cəmi 0.60"))
         assertThat(receipt.items.map { it.name }).containsExactly("Çörək")
@@ -182,6 +252,9 @@ class ReceiptsTest {
         assertThat(fiscalIdFrom("https://monitoring.e-kassa.gov.az/#/index?doc=7MbR5E7xNh2Y")).isEqualTo("7MbR5E7xNh2Y")
         assertThat(fiscalIdFrom(" 7MbR5E7xNh2Y ")).isEqualTo("7MbR5E7xNh2Y")
         assertThat(fiscalIdFrom("hello")).isNull()
+        // A second code on the same receipt, like a car park's, can look like an ID on its own.
+        assertThat(fiscalIdInLink("7MbR5E7xNh2Y")).isNull()
+        assertThat(fiscalIdInLink("https://monitoring.e-kassa.gov.az/#/index?doc=7MbR5E7xNh2Y")).isEqualTo("7MbR5E7xNh2Y")
     }
 
     private fun receipt(day: LocalDate, vararg items: ReceiptItem) = Receipt(0, "Yaşıl Bazar", day, items.map { it.total }.sum(), null, items.toList())

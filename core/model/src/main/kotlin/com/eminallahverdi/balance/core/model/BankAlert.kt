@@ -1,9 +1,37 @@
 package com.eminallahverdi.balance.core.model
 
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 /** A payment or incoming sum read from a bank's notification, before the user has decided about it. */
-data class BankAlert(val amount: Money, val kind: TransactionKind, val merchant: String, val cardEnding: String = "")
+data class BankAlert(val amount: Money, val kind: TransactionKind, val merchant: String, val cardEnding: String = "", val undoes: Undoes? = null)
+
+/** How a notification about a payment that was cancelled, declined or given back says so. */
+enum class Undoes {
+    /** In words, like ləğv edildi or declined. */
+    IN_WORDS,
+
+    /** Only by its sign: a card payment with a plus, which is one coming back. */
+    BY_SIGN,
+}
+
+/** How long after a payment its cancellation is still matched with it, which is as long as a finished one is remembered. */
+private const val DAYS_TO_UNDO = 30L
+
+/**
+ * The payment a cancellation is about: the newest before it of the same amount, from the same card and shop as far as both
+ * say. One that only its sign gives away has to name both, because money back of the same amount can also be a friend's.
+ */
+fun paymentUndoneBy(alert: BankAlert, postedAt: Instant, entries: List<PendingEntry>): PendingEntry? {
+    val undoes = alert.undoes ?: return null
+    fun same(a: String, b: String, equal: (String, String) -> Boolean) = if (a.isBlank() || b.isBlank()) undoes == Undoes.IN_WORDS else equal(a, b)
+    return entries.filter { entry ->
+        entry.status != PendingStatus.SKIPPED && entry.kind != TransactionKind.INCOME && entry.amount == alert.amount &&
+            !entry.postedAt.isAfter(postedAt) && entry.postedAt.isAfter(postedAt.minus(DAYS_TO_UNDO, ChronoUnit.DAYS)) &&
+            same(entry.cardEnding, alert.cardEnding) { a, b -> a == b } &&
+            same(entry.merchant, alert.merchant) { a, b -> a.caseKey() == b.caseKey() || sameShop(a, b) }
+    }.maxByOrNull { it.postedAt }
+}
 
 enum class PendingStatus { WAITING, ADDED, SKIPPED }
 
@@ -63,7 +91,8 @@ private fun readBankNotification(title: String, text: String, appName: String): 
     if (OFFER_WORDS.containsMatchIn(message) && !movement) return BankReading.NotRead("It looks like an offer, and has no signed sum beside a card.")
     val amount = parseAmount(sum.groups["before"]?.value ?: sum.groups["after"]?.value.orEmpty()) ?: return BankReading.NotRead("Its sum couldn't be read.")
     if (amount.isZero) return BankReading.NotRead("Its sum is zero.")
-    if (!MONEY_MOVED_WORDS.containsMatchIn(message)) return BankReading.NotRead("Nothing in it says money moved.")
+    val saysUndone = UNDONE_WORDS.containsMatchIn(message)
+    if (!saysUndone && !MONEY_MOVED_WORDS.containsMatchIn(message)) return BankReading.NotRead("Nothing in it says money moved.")
     val kind = when {
         INCOMING_WORDS.containsMatchIn(message) || message.substring(0, sum.range.first).trimEnd().endsWith('+') -> TransactionKind.INCOME
         CASH_WORDS.containsMatchIn(message) -> TransactionKind.TRANSFER
@@ -71,7 +100,12 @@ private fun readBankNotification(title: String, text: String, appName: String): 
     }
     val titleMerchant = if (title.trim().equals(appName.trim(), ignoreCase = true)) "" else merchantIn(title, sum.value)
     val merchant = merchantIn(text, sum.value).ifBlank { titleMerchant }
-    return BankReading.Read(BankAlert(amount, kind, merchant, CARD_ENDING.find(message)?.groupValues?.get(1).orEmpty()))
+    val undoes = when {
+        saysUndone -> Undoes.IN_WORDS
+        kind == TransactionKind.INCOME && PURCHASE_WORDS.containsMatchIn(message) && !INCOMING_WORDS.containsMatchIn(message) -> Undoes.BY_SIGN
+        else -> null
+    }
+    return BankReading.Read(BankAlert(amount, kind, merchant, CARD_ENDING.find(message)?.groupValues?.get(1).orEmpty(), undoes))
 }
 
 /**
@@ -115,7 +149,7 @@ internal fun parseAmount(text: String): Money? {
 private fun merchantIn(text: String, sum: String): String {
     MERCHANT_LABEL.find(text)?.let { return it.groupValues[1].trim() }
     return text.split(CLAUSE_END)
-        .map { clause -> clause.replace(sum, " ").replace(FOREIGN_SUM, " ").replace(PHONE_NUMBER, " ").replace(LEADING_WORDS, " ").replace(PUNCTUATION, " ").trim().trim('.', '-').trim() }
+        .map { clause -> clause.replace(sum, " ").replace(FOREIGN_SUM, " ").replace(PHONE_NUMBER, " ").replace(UNDONE_PHRASE, " ").replace(LEADING_WORDS, " ").replace(PUNCTUATION, " ").trim().trim('.', '-').trim() }
         .firstOrNull { clause -> clause.any(Char::isLetter) && !NOT_A_MERCHANT.containsMatchIn(clause) }
         ?.let(::withoutCardNoise)
         .orEmpty()
@@ -196,6 +230,19 @@ private val MONEY_MOVED_WORDS = words(
         """оплата|покупка|списан|перевод|зачисл|пополнен|поступлен|карт|счет|счёт|\*+\s*\d{3,4})""",
 )
 private val INCOMING_WORDS = words("""(mədaxil|medaxil|daxil ol|daxilolma|received|credited|deposit|incoming|зачисл|пополнен|поступлен)""")
+
+/** A payment that didn't go through, was cancelled, or was given back. Paying a loan back is qaytarma too, so that word alone isn't enough. */
+private const val UNDONE = """l[əe][ğg]v|[iİ]mtina|r[əe]dd|u[ğg]ursuz|ba[şs] tutmad|[iİ]cra olunmad|geri qaytar|m[əe]bl[əe][ğg]\p{L}* qaytar|v[əe]sait\p{L}* qaytar|""" +
+    """cancel|declin|reject|revers|refund|unsuccessful|failed|отмен|отклон|отказ|возврат|неуспешн"""
+private val UNDONE_WORDS = words("""$START(?:$UNDONE)""")
+
+/** The same with the words around it, so they don't stand in for a shop's name. */
+private val UNDONE_PHRASE = words(
+    """$START(?:(?:əməliyyat|ödəniş|transaction|payment|операция|платеж)\p{L}*\s+)?(?:was |has been |is )?(?:$UNDONE)\p{L}*(?:\s+(?:edil|olun|et|ol)\p{L}*)?""",
+)
+
+/** A card payment, rather than a transfer between people: with a plus, it's one coming back. */
+private val PURCHASE_WORDS = words("""$START(ödəniş|odenis|alış|alis|payment|purchase|оплата|покупка)""")
 
 /** What comes before a shop's name in a clause, and is no part of it. */
 private val LEADING_WORDS = words(

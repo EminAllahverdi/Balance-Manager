@@ -1,5 +1,6 @@
 package com.eminallahverdi.balance.feature.home
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eminallahverdi.balance.core.common.DateLabels
@@ -95,6 +96,7 @@ class HomeViewModel @Inject constructor(
     planned: PlannedRepository,
     private val prefs: UserPreferencesRepository,
     private val updates: AppUpdates,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
     /** This build, as the update sheet names it. */
@@ -102,6 +104,17 @@ class HomeViewModel @Inject constructor(
 
     private val view = MutableStateFlow(HomeView.CATEGORY)
     private val expanded = MutableStateFlow<Long?>(null)
+
+    /**
+     * The pie chart, its income side, and what Spent covers. They last while the app is open, even if Android stops it in
+     * the background, and closing it for good brings back the balance and the month. What's set up once, like the grids,
+     * is a preference instead.
+     */
+    private val look = combine(
+        savedState.getStateFlow(KEY_CHART, false),
+        savedState.getStateFlow(KEY_CHART_INCOME, false),
+        savedState.getStateFlow(KEY_SPAN, SpentSpan.MONTH.name),
+    ) { chart, income, span -> HomeLook(chart, income, SpentSpan.valueOf(span)) }
 
     /** One month's figures. Each page of the month pager collects its own. */
     fun summary(month: YearMonth): Flow<MonthSummary> {
@@ -114,9 +127,9 @@ class HomeViewModel @Inject constructor(
     val state: StateFlow<HomeUiState> = combine(
         transactions.balances,
         prefs.preferences,
-        combine(view, expanded) { v, e -> v to e },
+        combine(view, expanded, look) { v, e, l -> Triple(v, e, l) },
         combine(recurring.payments, bankAlerts.waitingCount, planned.statuses, updates.available) { payments, waiting, plans, update -> Quad(payments, waiting, plans, update) },
-    ) { balances, p, (v, e), (payments, waiting, plans, update) ->
+    ) { balances, p, (v, e, look), (payments, waiting, plans, update) ->
         val included = balances.filter { it.account.includeInTotal }
         val today = LocalDate.now()
         HomeUiState(
@@ -132,9 +145,9 @@ class HomeViewModel @Inject constructor(
             duePayments = payments.count { it.isDue(today) },
             toConfirm = waiting,
             plannedToPay = plans.toPayBy(YearMonth.from(today)).map { it.payment.amount }.sum(),
-            showChart = p.homeChart,
-            chartIncome = p.homeChartIncome,
-            spentSpan = p.homeSpentSpan,
+            showChart = look.chart,
+            chartIncome = look.chartIncome,
+            spentSpan = look.spentSpan,
             backupWarning = backupWarning(p, Instant.now()),
             update = update?.takeUnless { it.hiddenOnHome },
         )
@@ -162,17 +175,24 @@ class HomeViewModel @Inject constructor(
     fun setView(v: HomeView) = view.update { v }
     /** The order people have everywhere: Home's cards and rows, quick add's For whom, History's filter. */
     fun reorderPeople(ordered: List<Person>) { viewModelScope.launch { catalog.reorderPeople(ordered) } }
-    fun setSpentSpan(span: SpentSpan) { viewModelScope.launch { prefs.setHomeSpentSpan(span) } }
+    fun setSpentSpan(span: SpentSpan) { savedState[KEY_SPAN] = span.name }
     fun togglePerson(id: Long) = expanded.update { if (it == id) null else id }
     fun setAccountsGrid(grid: Boolean) { viewModelScope.launch { prefs.setHomeAccountsGrid(grid) } }
     fun setPeopleGrid(grid: Boolean) { viewModelScope.launch { prefs.setHomePeopleGrid(grid) } }
-    fun setShowChart(show: Boolean) { viewModelScope.launch { prefs.setHomeChart(show) } }
-    fun setChartIncome(income: Boolean) { viewModelScope.launch { prefs.setHomeChartIncome(income) } }
+    fun setShowChart(show: Boolean) { savedState[KEY_CHART] = show }
+    fun setChartIncome(income: Boolean) { savedState[KEY_CHART_INCOME] = income }
 
     /** The same setting as Settings' "Hide amounts", so it holds across the app and after a restart. */
     fun toggleHideAmounts() {
         viewModelScope.launch { prefs.setHideAmounts(!prefs.current().hideAmountsInApp) }
     }
 }
+
+private const val KEY_CHART = "chart"
+private const val KEY_CHART_INCOME = "chartIncome"
+private const val KEY_SPAN = "spentSpan"
+
+/** How Home's card was left, for as long as the app is open. */
+private data class HomeLook(val chart: Boolean, val chartIncome: Boolean, val spentSpan: SpentSpan)
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

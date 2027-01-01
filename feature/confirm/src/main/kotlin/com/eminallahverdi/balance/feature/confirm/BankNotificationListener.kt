@@ -58,7 +58,8 @@ class BankNotificationListener : NotificationListenerService() {
     private suspend fun readShade() {
         val shown = activeNotifications.orEmpty().filter { it.packageName != packageName }
         app.bankAlerts().noteApps(shown.map { it.packageName }.toSet())
-        shown.forEach { read(it) }
+        // Oldest first, so a payment is there before the notification that cancels it.
+        shown.sortedBy { it.postTime }.forEach { read(it) }
     }
 
     private suspend fun read(sbn: StatusBarNotification) {

@@ -9,6 +9,7 @@ import com.eminallahverdi.balance.core.database.entity.PendingEntryEntity
 import com.eminallahverdi.balance.core.datastore.UserPreferences
 import com.eminallahverdi.balance.core.datastore.UserPreferencesRepository
 import com.eminallahverdi.balance.core.model.Account
+import com.eminallahverdi.balance.core.model.BankAlert
 import com.eminallahverdi.balance.core.model.Category
 import com.eminallahverdi.balance.core.model.DateRange
 import com.eminallahverdi.balance.core.model.EntryGuess
@@ -22,6 +23,7 @@ import com.eminallahverdi.balance.core.model.TransactionKind
 import com.eminallahverdi.balance.core.model.caseKey
 import com.eminallahverdi.balance.core.model.guessFor
 import com.eminallahverdi.balance.core.model.parseBankNotification
+import com.eminallahverdi.balance.core.model.paymentUndoneBy
 import com.eminallahverdi.balance.core.model.whyNotRead
 import java.security.MessageDigest
 import java.time.Instant
@@ -124,23 +126,47 @@ class BankAlertRepository @Inject constructor(
             whyNotRead(title, text, appName = source)?.let { rememberUnread(UnreadNotification(source, title, text, postedAt, it)) }
             return
         }
-        val id = dao.insert(
-            PendingEntryEntity(
-                externalId = fingerprint(packageName, title, text, postedAt),
-                source = source,
-                amountMinor = alert.amount.minor,
-                kind = alert.kind.name,
-                merchant = alert.merchant,
-                title = title.takeUnless { it.equals(source, ignoreCase = true) }.orEmpty(),
-                postedAt = postedAt.toEpochMilli(),
-                status = PendingStatus.WAITING.name,
-                cardEnding = alert.cardEnding,
-            ),
+        val row = PendingEntryEntity(
+            externalId = fingerprint(packageName, title, text, postedAt),
+            source = source,
+            amountMinor = alert.amount.minor,
+            kind = alert.kind.name,
+            merchant = alert.merchant,
+            title = title.takeUnless { it.equals(source, ignoreCase = true) }.orEmpty(),
+            postedAt = postedAt.toEpochMilli(),
+            status = PendingStatus.WAITING.name,
+            cardEnding = alert.cardEnding,
         )
+        if (alert.undoes != null) {
+            settle(alert, row)?.let { why ->
+                rememberUnread(UnreadNotification(source, title, text, postedAt, why))
+                return
+            }
+        }
+        val id = dao.insert(row)
         if (id == -1L) return
         dao.deleteFinishedBefore(postedAt.minus(DAYS_TO_REMEMBER_FINISHED, ChronoUnit.DAYS).toEpochMilli())
         // The one thing that adds an entry unasked, and only after the user accepted it, for merchants they've confirmed themselves.
         if (settings.autoConfirmKnownMerchants) entry(id)?.let { if (guess(it).isKnown) confirm(id) }
+    }
+
+    /**
+     * A payment that was cancelled, declined or given back moved no money in the end, so neither it nor the payment it's
+     * about should be added: a payment still waiting is skipped with it. Both stay remembered, so the same two
+     * notifications read again change nothing. Returns why it isn't on the page, or null when it has to be: money that
+     * came back with no payment to match, and a payment already added, whose entry only the user can take out.
+     */
+    private suspend fun settle(alert: BankAlert, row: PendingEntryEntity): String? = db.withTransaction {
+        val from = row.postedAt - ChronoUnit.DAYS.duration.multipliedBy(DAYS_TO_REMEMBER_FINISHED).toMillis()
+        val undone = paymentUndoneBy(alert, Instant.ofEpochMilli(row.postedAt), dao.between(from, row.postedAt).filter { it.externalId != row.externalId }.map { it.toModel() })
+        val why = when {
+            undone?.status == PendingStatus.WAITING -> "It says a payment was cancelled or given back, so that payment was taken off To confirm."
+            undone == null && alert.kind != TransactionKind.INCOME -> "It says a payment was cancelled or declined, so no money moved."
+            else -> return@withTransaction null
+        }
+        // Seen before: what it was about was settled then, and another payment of the same amount may be waiting now.
+        if (dao.insert(row.copy(status = PendingStatus.SKIPPED.name)) != -1L && undone != null) dao.setStatus(undone.id, PendingStatus.SKIPPED.name)
+        why
     }
 
     private fun rememberUnread(unread: UnreadNotification) = skipped.update { list ->

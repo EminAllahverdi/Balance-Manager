@@ -18,6 +18,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.datastore.preferences)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.truth)
 }
