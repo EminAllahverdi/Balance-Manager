@@ -72,11 +72,18 @@ class TourViewModel @Inject constructor(private val prefs: UserPreferencesReposi
 
 /**
  * Get to know Cibim, over the whole main screen: the list of tours while [open], each tour's sheet, and Show me's
- * spotlight on the real screen. [onShowMe] takes the app to the screen a tour lights things on. Finishing a tour's last
- * page, or the last thing Show me lights, marks it done.
+ * spotlight on the real screen. [onShowMe] takes the app to the screen a tour lights things on, and again when its next
+ * thing is on another. [onShown] is for when Show me ends, done or left with Back, from wherever it got to: the list comes
+ * back. Finishing a tour's last page, or the last thing Show me lights, marks it done.
  */
 @Composable
-fun TourHost(open: Boolean, onClose: () -> Unit, onShowMe: (TourPlace) -> Unit, viewModel: TourViewModel = hiltViewModel()) {
+fun TourHost(
+    open: Boolean,
+    onClose: () -> Unit,
+    onShowMe: (TourPlace) -> Unit,
+    onShown: (TourPlace) -> Unit,
+    viewModel: TourViewModel = hiltViewModel(),
+) {
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     var playing by rememberSaveable { mutableStateOf<String?>(null) }
     // Show me: which tour, and how far through its spots.
@@ -123,9 +130,20 @@ fun TourHost(open: Boolean, onClose: () -> Unit, onShowMe: (TourPlace) -> Unit, 
                 label = stringResource(R.string.tour_step_of, stringResource(lit.titleRes), step + 1, steps.size),
                 last = step == steps.lastIndex,
                 onNext = {
-                    if (step < steps.lastIndex) step++ else { viewModel.finished(lit); showing = null }
+                    val next = steps.getOrNull(step + 1)
+                    if (next == null) {
+                        viewModel.finished(lit)
+                        showing = null
+                        onShown(current.place)
+                    } else {
+                        if (next.place != current.place) onShowMe(next.place)
+                        step++
+                    }
                 },
-                onExit = { showing = null },
+                onExit = {
+                    showing = null
+                    onShown(current.place)
+                },
             )
         }
     }

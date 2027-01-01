@@ -6,6 +6,7 @@
     <string name="loans_bank_loans">Bank kreditləri</string>
     <string name="loans_cards">Kartlar</string>
     <string name="loans_people">Şəxslər</string>
+    <string name="loans_example">Nümunə</string>
     <string name="loans_new_loan_or_debt">Yeni kredit və ya borc</string>
     <string name="loans_due_in">%1$s ayında ödəniləcək</string>
     <string name="loans_still_to_pay">Ödənilməli qalıb</string>

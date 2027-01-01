@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -36,6 +37,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,8 +61,27 @@ sealed interface ScanState {
     data class Review(val parsed: ParsedReceipt, val store: String, val fiscalId: String?, val picture: Bitmap?) : ScanState
     data class Problem(val message: UiText, val fiscalId: String? = null) : ScanState
 
+    /**
+     * A picture of a receipt's QR code, picked from the gallery. [picture] is what the sheet shows: the code alone once it's
+     * found, and the whole picture until then. [fiscalId] is what the code said, kept so trying again picks nothing twice.
+     */
+    data class CodePicture(val uri: Uri, val step: CodeStep, val picture: Bitmap? = null, val fiscalId: String? = null) : ScanState
+
     /** Saved. [needsEntry] when no grocery entry has its total yet, so adding one is offered. */
     data class Saved(val receipt: Receipt, val needsEntry: Boolean) : ScanState
+}
+
+/** How far a picture of a QR code has got, or why it got no further. */
+enum class CodeStep {
+    LOOKING, ASKING, READING, NO_CODE, OFFLINE, NOT_YET, REFUSED
+}
+
+/** Where the tax service's answer leaves a code that was read: with a receipt to read, or why there isn't one. */
+internal fun ReceiptLookup.codeStep(): CodeStep = when (this) {
+    is ReceiptLookup.Found -> CodeStep.READING
+    ReceiptLookup.NotFound -> CodeStep.NOT_YET
+    ReceiptLookup.Refused -> CodeStep.REFUSED
+    ReceiptLookup.Offline -> CodeStep.OFFLINE
 }
 
 data class GroceriesUiState(
@@ -82,6 +105,15 @@ internal fun groceriesCategory(categories: List<Category>): Category? {
 
 private const val MONTHS_COMPARED = 12L
 
+/** How much wider than the code its picture on the sheet is. */
+private const val CODE_MARGIN = 1.3f
+
+/** Some phones take photos of 50 to 200 million pixels, which need more memory than an app gets. This many read just as well. */
+private const val MOST_PIXELS = 24_000_000L
+
+/** What a picture of this size is divided by, each way, as it's opened. Android only takes powers of two. */
+internal fun shrinkBy(width: Int, height: Int): Int = generateSequence(1) { it * 2 }.first { (width.toLong() / it) * (height / it) <= MOST_PIXELS }
+
 @HiltViewModel
 class GroceriesViewModel @Inject constructor(
     private val receipts: ReceiptRepository,
@@ -93,6 +125,9 @@ class GroceriesViewModel @Inject constructor(
     private val month = MutableStateFlow(YearMonth.now())
     private val scan = MutableStateFlow<ScanState>(ScanState.Idle)
     private val open = MutableStateFlow<Receipt?>(null)
+
+    /** Reading a picture of a code and asking about it, which closing its sheet stops. */
+    private var codeJob: Job? = null
 
     private val categories = catalog.categories
 
@@ -121,7 +156,10 @@ class GroceriesViewModel @Inject constructor(
 
     fun startScan() = scan.update { ScanState.Choosing }
     fun typeId() = scan.update { ScanState.TypingId }
-    fun closeScan() = scan.update { ScanState.Idle }
+    fun closeScan() {
+        codeJob?.cancel()
+        scan.value = ScanState.Idle
+    }
     fun openReceipt(receipt: Receipt?) = open.update { receipt }
 
     /** What the QR code held, or what was typed: the fiscal ID, alone or in the tax service's link. */
@@ -138,12 +176,63 @@ class GroceriesViewModel @Inject constructor(
             }
             scan.value = ScanState.Working(uiText(R.string.receipts_asking_tax))
             scan.value = when (val found = receipts.lookUp(fiscalId)) {
-                is ReceiptLookup.Found -> read(found.picture(), fiscalId)
+                is ReceiptLookup.Found -> {
+                    scan.value = ScanState.Working(uiText(R.string.receipts_reading_receipt))
+                    read(found.picture(), fiscalId)
+                }
                 ReceiptLookup.NotFound -> ScanState.Problem(uiText(R.string.receipts_tax_not_found), fiscalId)
                 ReceiptLookup.Refused -> ScanState.Problem(uiText(R.string.receipts_tax_refused), fiscalId)
                 ReceiptLookup.Offline -> ScanState.Problem(uiText(R.string.receipts_tax_offline), fiscalId)
             }
         }
+    }
+
+    /** A photo or screenshot with the receipt's QR code in it. Only the code is read, and the tax service has the items. */
+    fun readCode(uri: Uri) {
+        codeJob?.cancel()
+        codeJob = viewModelScope.launch {
+            show(ScanState.CodePicture(uri, CodeStep.LOOKING))
+            val bitmap = runCatching { upright(uri) }.getOrNull() ?: return@launch show(ScanState.Problem(uiText(R.string.receipts_couldnt_open_picture)))
+            show(ScanState.CodePicture(uri, CodeStep.LOOKING, bitmap))
+            val (code, fiscalId) = ekassaCode(bitmap) ?: return@launch show(ScanState.CodePicture(uri, CodeStep.NO_CODE, bitmap))
+            if (receipts.exists(fiscalId)) return@launch show(ScanState.Problem(uiText(R.string.receipts_saved_already)))
+            ask(ScanState.CodePicture(uri, CodeStep.ASKING, aroundCode(bitmap, code.box), fiscalId))
+        }
+    }
+
+    /** The code was read already, so only the tax service is asked again. */
+    fun askAgain() {
+        val from = scan.value as? ScanState.CodePicture ?: return
+        codeJob?.cancel()
+        codeJob = viewModelScope.launch { ask(from) }
+    }
+
+    private suspend fun ask(from: ScanState.CodePicture) {
+        val fiscalId = from.fiscalId ?: return
+        show(from.copy(step = CodeStep.ASKING))
+        val answer = receipts.lookUp(fiscalId)
+        show(from.copy(step = answer.codeStep()))
+        if (answer is ReceiptLookup.Found) show(read(answer.picture(), fiscalId))
+    }
+
+    /** Only while the sheet is open: what finishes after it's closed has nowhere to show, and mustn't bring it back. */
+    private suspend fun show(next: ScanState) {
+        currentCoroutineContext().ensureActive()
+        scan.value = next
+    }
+
+    /** The first e-kassa code in the picture and its fiscal ID. Any other code on the receipt is passed over. */
+    private suspend fun ekassaCode(bitmap: Bitmap): Pair<CodeSeen, String>? =
+        runCatching { codesIn(bitmap) }.getOrDefault(emptyList()).firstNotNullOfOrNull { code -> fiscalIdInLink(code.text)?.let { code to it } }
+
+    /** The code with a little of the paper round it, so the sheet shows what was read even from a long receipt. */
+    private fun aroundCode(bitmap: Bitmap, box: Rect?): Bitmap {
+        if (box == null) return bitmap
+        val side = (maxOf(box.width(), box.height()) * CODE_MARGIN).toInt().coerceAtMost(minOf(bitmap.width, bitmap.height))
+        if (side <= 0) return bitmap
+        val left = (box.centerX() - side / 2).coerceIn(0, bitmap.width - side)
+        val top = (box.centerY() - side / 2).coerceIn(0, bitmap.height - side)
+        return runCatching { Bitmap.createBitmap(bitmap, left, top, side, side) }.getOrDefault(bitmap)
     }
 
     /**
@@ -158,7 +247,7 @@ class GroceriesViewModel @Inject constructor(
                 scan.value = ScanState.Problem(uiText(R.string.receipts_couldnt_open_picture))
                 return@launch
             }
-            val fiscalId = runCatching { codesIn(bitmap) }.getOrDefault(emptyList()).firstNotNullOfOrNull(::fiscalIdInLink)
+            val fiscalId = ekassaCode(bitmap)?.second
             if (fiscalId != null && receipts.exists(fiscalId)) {
                 scan.value = ScanState.Problem(uiText(R.string.receipts_saved_already))
                 return@launch
@@ -167,6 +256,7 @@ class GroceriesViewModel @Inject constructor(
                 scan.value = ScanState.Working(uiText(R.string.receipts_asking_tax))
                 (receipts.lookUp(it) as? ReceiptLookup.Found)?.picture()
             }
+            scan.value = ScanState.Working(uiText(R.string.receipts_reading_receipt))
             scan.value = read(official ?: bitmap, fiscalId)
         }
     }
@@ -179,7 +269,10 @@ class GroceriesViewModel @Inject constructor(
      */
     private suspend fun upright(uri: Uri): Bitmap? = withContext(Dispatchers.Default) {
         val resolver = context.contentResolver
-        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return@withContext null
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, size) }
+        val options = BitmapFactory.Options().apply { inSampleSize = shrinkBy(size.outWidth, size.outHeight) }
+        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return@withContext null
         val turn = runCatching {
             resolver.openInputStream(uri)?.use { stream ->
                 when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
@@ -196,7 +289,6 @@ class GroceriesViewModel @Inject constructor(
 
     private suspend fun read(bitmap: Bitmap?, fiscalId: String?): ScanState {
         if (bitmap == null) return ScanState.Problem(uiText(R.string.receipts_picture_not_opened), fiscalId)
-        scan.value = ScanState.Working(uiText(R.string.receipts_reading_receipt))
         val pieces = runCatching { readPieces(bitmap) }.getOrElse { return ScanState.Problem(uiText(R.string.receipts_couldnt_read_phone), fiscalId) }
         val rows = rowsFrom(pieces)
         val parsed = parseReceiptText(rows)

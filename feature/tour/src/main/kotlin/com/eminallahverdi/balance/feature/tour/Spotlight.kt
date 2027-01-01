@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +46,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.eminallahverdi.balance.core.designsystem.component.TourSpotlight
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
@@ -60,6 +64,7 @@ internal fun SpotlightOverlay(step: SpotStep, label: String, last: Boolean, onNe
     val c = BtTheme.colors
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
     var waited by remember(step.key) { mutableStateOf(false) }
     LaunchedEffect(step.key) {
         delay(MISSING_AFTER_MS)
@@ -68,7 +73,11 @@ internal fun SpotlightOverlay(step: SpotStep, label: String, last: Boolean, onNe
     BackHandler(onBack = onExit)
 
     val pad = with(density) { 8.dp.toPx() }
-    val target = TourSpotlight.bounds[step.key]?.translate(-origin)?.inflate(pad)
+    val target = TourSpotlight.bounds[step.key]?.translate(-origin)?.inflate(pad)?.let { box ->
+        // What's lit along with it reaches from one side of the screen to the other, so only its height counts.
+        val along = step.with?.let(TourSpotlight.bounds::get)?.translate(-origin)
+        if (along == null) box else Rect(box.left, minOf(box.top, along.top), box.right, maxOf(box.bottom, along.bottom))
+    }
     // A page slides in, so nothing shows until its control has come to rest. The hole then opens right on it, and follows it
     // if it moves. Only from one step to the next, with both in sight, does it glide.
     var settled by remember { mutableStateOf(false) }
@@ -76,10 +85,16 @@ internal fun SpotlightOverlay(step: SpotStep, label: String, last: Boolean, onNe
         if (target == null) settled = false else if (!settled) { delay(SETTLE_MS); settled = true }
     }
     val shown = remember { arrayOfNulls<Rect>(1) }
-    val from = remember(step.key) { shown[0] }
-    val glide = remember(step.key) { Animatable(if (from == null) 1f else 0f) }
+    val from = remember(step.key) { arrayOf(shown[0]) }
+    val glide = remember(step.key) { Animatable(if (from[0] == null) 1f else 0f) }
     LaunchedEffect(step.key) { glide.animateTo(1f, tween(MOVE_MS)) }
-    val hole = target?.let { if (from == null) it else lerp(from, it, glide.value) }
+    // Out of sight for even a moment, as when the next place is on another page: it opens there instead of crossing over.
+    if (target == null) from[0] = null
+    val edge = with(density) { 2.dp.toPx() }
+    // A place as wide as the screen, like a sheet, keeps its ring on the screen.
+    val hole = target?.let { to -> from[0]?.let { lerp(it, to, glide.value) } ?: to }?.let { box ->
+        if (size == IntSize.Zero) box else Rect(maxOf(box.left, edge), maxOf(box.top, edge), minOf(box.right, size.width - edge), minOf(box.bottom, size.height - edge))
+    }
     SideEffect { shown[0] = hole }
     val visible by animateFloatAsState(if (settled || waited) 1f else 0f, tween(MOVE_MS), label = "shown")
     val scrim = c.scrim.copy(alpha = maxOf(c.scrim.alpha, 0.62f))
@@ -88,7 +103,7 @@ internal fun SpotlightOverlay(step: SpotStep, label: String, last: Boolean, onNe
     Box(
         Modifier
             .fillMaxSize()
-            .onGloballyPositioned { origin = it.positionInWindow() }
+            .onGloballyPositioned { origin = it.positionInWindow(); size = it.size }
             .pointerInput(step.key, hole) {
                 detectTapGestures { tap -> if (hole != null && hole.contains(tap)) onNext() }
             },
@@ -96,7 +111,7 @@ internal fun SpotlightOverlay(step: SpotStep, label: String, last: Boolean, onNe
         Canvas(Modifier.fillMaxSize().alpha(visible).graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
             drawRect(scrim)
             if (hole != null) {
-                val corner = CornerRadius(16.dp.toPx())
+                val corner = CornerRadius(step.corner.toPx())
                 drawRoundRect(scrim, hole.topLeft, hole.size, corner, blendMode = BlendMode.Clear)
                 drawRoundRect(ring, hole.topLeft, hole.size, corner, style = Stroke(2.dp.toPx()))
             }
@@ -113,7 +128,7 @@ internal fun SpotlightOverlay(step: SpotStep, label: String, last: Boolean, onNe
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(stringResource(step.title), style = BtTheme.type.titleMedium, color = c.textPrimary)
-                    Text(stringResource(step.body), style = BtTheme.type.body, color = c.textSecondary)
+                    Text(stringResource(if (step.key in TourSpotlight.examples) step.exampleBody else step.body), style = BtTheme.type.body, color = c.textSecondary)
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(label, style = BtTheme.type.caption, color = c.textMuted, modifier = Modifier.weight(1f))
                         Box(
@@ -134,19 +149,27 @@ internal fun SpotlightOverlay(step: SpotStep, label: String, last: Boolean, onNe
     }
 }
 
-/** Puts the tip under the lit place when it fits there, else above it, and in the middle when nothing's lit. */
+/**
+ * Puts the tip under the lit place when it fits there, else above it, and in the middle when nothing's lit. A place too tall
+ * for either keeps its top in sight, with the tip over its foot.
+ */
 @Composable
 private fun TipPlacement(hole: Rect?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val gap = with(LocalDensity.current) { 12.dp.toPx() }
+    val density = LocalDensity.current
+    val gap = with(density) { 12.dp.toPx() }
+    // Clear of the phone's own bars, or the tip's button ends up under them.
+    val top = WindowInsets.statusBars.getTop(density)
+    val bottomBar = WindowInsets.navigationBars.getBottom(density)
     Layout(content, modifier.fillMaxSize()) { measurables, constraints ->
         val tip = measurables.first().measure(constraints.copy(minHeight = 0))
-        val height = constraints.maxHeight
+        val bottom = constraints.maxHeight - bottomBar
         val y = when {
-            hole == null -> (height - tip.height) / 2f
-            hole.bottom + gap + tip.height < height -> hole.bottom + gap
-            else -> (hole.top - gap - tip.height).coerceAtLeast(0f)
+            hole == null -> (constraints.maxHeight - tip.height) / 2f
+            hole.bottom + gap + tip.height < bottom -> hole.bottom + gap
+            hole.top - gap - tip.height >= top -> hole.top - gap - tip.height
+            else -> (bottom - gap - tip.height).coerceAtLeast(0f)
         }
-        layout(constraints.maxWidth, height) { tip.place(0, y.roundToInt()) }
+        layout(constraints.maxWidth, constraints.maxHeight) { tip.place(0, y.roundToInt()) }
     }
 }
 

@@ -1,6 +1,7 @@
 package com.eminallahverdi.balance.feature.receipts
 
 import android.graphics.Bitmap
+import android.graphics.Rect
 import com.eminallahverdi.balance.core.model.TextPiece
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -48,12 +49,15 @@ internal suspend fun readPieces(bitmap: Bitmap): List<TextPiece> = withContext(D
     pieces
 }
 
-/** What the QR codes on a receipt's photo say. Some tills print a second one, like a car park's, so there can be several. */
-internal suspend fun codesIn(bitmap: Bitmap): List<String> = suspendCancellableCoroutine { done ->
+/** A QR code in a picture: what it says, and where it is when the reader knows. */
+internal class CodeSeen(val text: String, val box: Rect?)
+
+/** The QR codes on a receipt's photo. Some tills print a second one, like a car park's, so there can be several. */
+internal suspend fun codesIn(bitmap: Bitmap): List<CodeSeen> = suspendCancellableCoroutine { done ->
     val reader = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
     reader.process(InputImage.fromBitmap(bitmap, 0))
         .addOnSuccessListener { codes ->
-            done.resume(codes.mapNotNull { it.rawValue })
+            done.resume(codes.mapNotNull { code -> code.rawValue?.let { CodeSeen(it, code.boundingBox) } })
             reader.close()
         }
         .addOnFailureListener {

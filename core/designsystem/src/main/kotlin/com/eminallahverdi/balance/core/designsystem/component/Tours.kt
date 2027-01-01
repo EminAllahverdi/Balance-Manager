@@ -44,33 +44,48 @@ object TourSpots {
     const val ACCOUNTS_RECURRING = "accounts.recurring"
     const val ACCOUNTS_PLANNED = "accounts.planned"
     const val SETTINGS_BANK = "settings.bank"
+    const val LOANS_ADD = "loans.add"
+    const val LOANS_KINDS = "loans.kinds"
+    const val LOANS_PERSON = "loans.person"
     const val REPORTS_TABS = "reports.tabs"
+    const val REPORTS_SPENDING = "reports.spending"
+    const val REPORTS_GROCERIES = "reports.groceries"
+    const val REPORTS_ADD = "reports.add"
 }
 
 /**
  * Which place is lit, and where each marked place is on screen. One for the app: only the main screen shows a tour, and
- * a place that leaves the screen takes its bounds with it, so a stale one is never lit.
+ * a place that leaves the screen takes its bounds with it, so a stale one is never lit. A screen with nothing of its own
+ * to light can show a made-up one while it's asked for, and says so in [examples], so the tip can too.
  */
 object TourSpotlight {
     var lit: String? by mutableStateOf(null)
     val bounds = mutableStateMapOf<String, Rect>()
+    val examples = mutableStateMapOf<String, Unit>()
 }
 
 /**
  * Marks this as [key], for Show me to light. While it's lit it scrolls itself into view. A screen with a lazy list also
- * scrolls the item there itself, since an item that's off screen isn't composed and can't mark anything.
+ * scrolls the item there itself, since an item that's off screen isn't composed and can't mark anything. [example] is for
+ * a made-up one, standing in where there's nothing real yet. [scrolls] is off for what its screen puts at the top itself.
  */
 @OptIn(ExperimentalFoundationApi::class)
-fun Modifier.tourTarget(key: String): Modifier = composed {
+fun Modifier.tourTarget(key: String, example: Boolean = false, scrolls: Boolean = true): Modifier = composed {
     val requester = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val lit = TourSpotlight.lit == key
     LaunchedEffect(lit) {
         // With room below it for the tip, so the place isn't left on the screen's bottom edge.
-        if (lit) requester.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + with(density) { TIP_ROOM.toPx() }))
+        if (lit && scrolls) requester.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + with(density) { TIP_ROOM.toPx() }))
     }
-    DisposableEffect(key) { onDispose { TourSpotlight.bounds.remove(key) } }
+    DisposableEffect(key, example) {
+        if (example) TourSpotlight.examples[key] = Unit
+        onDispose {
+            TourSpotlight.bounds.remove(key)
+            if (example) TourSpotlight.examples.remove(key)
+        }
+    }
     bringIntoViewRequester(requester).onGloballyPositioned { coordinates ->
         size = coordinates.size
         val box = coordinates.boundsInWindow()

@@ -82,11 +82,12 @@ import com.eminallahverdi.balance.core.designsystem.component.FloatingAddButton
 import com.eminallahverdi.balance.core.designsystem.component.MONTH_PAGES
 import com.eminallahverdi.balance.core.designsystem.component.MonthPicker
 import com.eminallahverdi.balance.core.designsystem.component.MonthButton
-import com.eminallahverdi.balance.core.designsystem.component.OptionRow
 import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.PrimaryButton
+import com.eminallahverdi.balance.core.designsystem.component.TourSpots
 import com.eminallahverdi.balance.core.designsystem.component.text
 import com.eminallahverdi.balance.core.designsystem.component.toColor
+import com.eminallahverdi.balance.core.designsystem.component.tourTarget
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
 import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
 import com.eminallahverdi.balance.core.designsystem.theme.CategoryPalette
@@ -138,7 +139,11 @@ fun GroceriesRoute(onAddExpense: (ReceiptEntry) -> Unit, viewModel: GroceriesVie
                 val shown = data ?: return@LazyColumn
                 val report = shown.report
                 // The month sits on the page, so it moves with the swipe, as on Home.
-                item(key = "spent") { SpentCard(report, shown.category?.name, month, onPickMonth = { pickingMonth = true }) }
+                item(key = "spent") {
+                    Box(if (page == pager.settledPage) Modifier.tourTarget(TourSpots.REPORTS_GROCERIES, scrolls = false) else Modifier) {
+                        SpentCard(report, shown.category?.name, month, onPickMonth = { pickingMonth = true })
+                    }
+                }
                 if (report.receipts == 0) {
                     item(key = "hint") { HintCard() }
                 } else {
@@ -151,7 +156,7 @@ fun GroceriesRoute(onAddExpense: (ReceiptEntry) -> Unit, viewModel: GroceriesVie
                 }
             }
         }
-        FloatingAddButton(stringResource(R.string.receipts_add_receipt), viewModel::startScan, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        FloatingAddButton(stringResource(R.string.receipts_add_receipt), viewModel::startScan, Modifier.align(Alignment.BottomEnd).padding(16.dp).tourTarget(TourSpots.REPORTS_ADD))
     }
     if (pickingMonth) {
         ChoiceSheet(stringResource(R.string.receipts_month), onClose = { pickingMonth = false }) { choose ->
@@ -352,7 +357,10 @@ private fun ItemLine(item: ReceiptItem, onRemove: (() -> Unit)? = null) {
 @Composable
 private fun ScanFlow(scan: ScanState, vm: GroceriesViewModel, onAddExpense: (ReceiptEntry) -> Unit) {
     val context = LocalContext.current
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.readPhoto(uri) else vm.closeScan() }
+    // Coming back from the gallery with nothing leaves the sheet it was opened from, to pick another way.
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.readPhoto(uri) }
+    val codePicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.readCode(uri) }
+    val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     fun scanCode() {
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         GmsBarcodeScanning.getClient(context.findActivity() ?: context, options).startScan()
@@ -367,10 +375,15 @@ private fun ScanFlow(scan: ScanState, vm: GroceriesViewModel, onAddExpense: (Rec
     when (scan) {
         ScanState.Idle -> Unit
         ScanState.Choosing -> ChoiceSheet(stringResource(R.string.receipts_add_receipt), onClose = vm::closeScan) { _ ->
-            OptionRow(stringResource(R.string.receipts_scan_qr), selected = false, onClick = ::scanCode, caption = stringResource(R.string.receipts_scan_qr_caption))
-            OptionRow(stringResource(R.string.receipts_type_fiscal), selected = false, onClick = vm::typeId, caption = stringResource(R.string.receipts_type_fiscal_caption))
-            OptionRow(stringResource(R.string.receipts_read_photo), selected = false, onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, caption = stringResource(R.string.receipts_read_photo_caption))
+            ReceiptWays(onScan = ::scanCode, onCodePicture = { codePicture.launch(images) }, onTypeId = vm::typeId, onPhoto = { photo.launch(images) })
         }
+        is ScanState.CodePicture -> CodePictureSheet(
+            scan,
+            vm,
+            onPickAnother = { codePicture.launch(images) },
+            onPhoto = { photo.launch(images) },
+            onOpenPage = { scan.fiscalId?.let(::openCheckPage) },
+        )
         ScanState.TypingId -> {
             var typed by rememberSaveable { mutableStateOf("") }
             AlertDialog(
@@ -399,7 +412,7 @@ private fun ScanFlow(scan: ScanState, vm: GroceriesViewModel, onAddExpense: (Rec
                 val fiscalId = scan.fiscalId
                 if (fiscalId != null) TextButton(onClick = { openCheckPage(fiscalId) }) { Text(stringResource(R.string.receipts_open_its_page)) } else TextButton(onClick = vm::closeScan) { Text(stringResource(R.string.receipts_ok)) }
             },
-            dismissButton = { TextButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text(stringResource(R.string.receipts_use_a_photo)) } },
+            dismissButton = { TextButton(onClick = { photo.launch(images) }) { Text(stringResource(R.string.receipts_use_a_photo)) } },
         )
         is ScanState.Review -> ReviewSheet(scan, vm)
         is ScanState.Saved -> if (scan.needsEntry) {

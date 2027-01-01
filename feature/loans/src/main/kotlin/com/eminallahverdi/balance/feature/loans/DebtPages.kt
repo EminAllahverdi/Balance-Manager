@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -78,6 +77,9 @@ import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.ChoiceSheet
 import com.eminallahverdi.balance.core.designsystem.component.DebtKindStyle
 import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.KindCard
+import com.eminallahverdi.balance.core.designsystem.component.KindDivider
+import com.eminallahverdi.balance.core.designsystem.component.KindRow
 import com.eminallahverdi.balance.core.designsystem.component.NamesBar
 import com.eminallahverdi.balance.core.designsystem.component.OptionRow
 import com.eminallahverdi.balance.core.designsystem.component.Overline
@@ -104,50 +106,34 @@ private enum class Flow { OUT, IN, NONE, MONTHLY }
 @Composable
 internal fun NewEntrySheet(vm: LoansViewModel) {
     ChoiceSheet(stringResource(R.string.loans_add), onClose = vm::closeSheet) { _ ->
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Overline(stringResource(R.string.loans_with_your_bank))
-            KindCard {
-                KindRow(DebtKindStyle.BANK_LOAN_ICON, DebtKindStyle.BANK_LOAN_COLOUR, R.string.loans_bank_loan, R.string.loans_bank_loan_caption, Flow.MONTHLY, vm::newLoan)
-            }
-            Overline(stringResource(R.string.loans_with_people), Modifier.padding(top = 8.dp))
-            KindCard {
-                KindRow(DebtKindStyle.PAID_FOR_OTHERS_ICON, DebtKindStyle.PAID_FOR_OTHERS_COLOUR, R.string.loans_i_paid_for_others, R.string.loans_i_paid_for_others_caption, Flow.OUT, vm::newBill)
-                Divider()
-                KindRow(DebtKindStyle.PAID_FOR_ME_ICON, DebtKindStyle.PAID_FOR_ME_COLOUR, R.string.loans_they_paid_for_me, R.string.loans_they_paid_for_me_caption, Flow.NONE) { vm.newDebt(DebtKind.PAID_FOR_ME) }
-                Divider()
-                KindRow(DebtKindStyle.BORROWED_ICON, DebtKindStyle.BORROWED_COLOUR, R.string.loans_i_borrowed_money, R.string.loans_i_borrowed_money_caption, Flow.IN) { vm.newDebt(DebtKind.BORROWED) }
-                Divider()
-                KindRow(DebtKindStyle.LENT_ICON, DebtKindStyle.LENT_COLOUR, R.string.loans_i_lent_money, R.string.loans_i_lent_money_caption, Flow.OUT) { vm.newDebt(DebtKind.LENT) }
-            }
+        NewEntryKinds(vm::newLoan, vm::newBill, vm::newDebt)
+    }
+}
+
+/** What the Add sheet lists. Show me lays the same list over the page, since a sheet's own window would cover its spotlight. */
+@Composable
+internal fun NewEntryKinds(onLoan: () -> Unit, onBill: () -> Unit, onDebt: (DebtKind) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Overline(stringResource(R.string.loans_with_your_bank))
+        KindCard {
+            DebtKindRow(DebtKindStyle.BANK_LOAN_ICON, DebtKindStyle.BANK_LOAN_COLOUR, R.string.loans_bank_loan, R.string.loans_bank_loan_caption, Flow.MONTHLY, onLoan)
+        }
+        Overline(stringResource(R.string.loans_with_people), Modifier.padding(top = 8.dp))
+        KindCard {
+            DebtKindRow(DebtKindStyle.PAID_FOR_OTHERS_ICON, DebtKindStyle.PAID_FOR_OTHERS_COLOUR, R.string.loans_i_paid_for_others, R.string.loans_i_paid_for_others_caption, Flow.OUT, onBill)
+            KindDivider()
+            DebtKindRow(DebtKindStyle.PAID_FOR_ME_ICON, DebtKindStyle.PAID_FOR_ME_COLOUR, R.string.loans_they_paid_for_me, R.string.loans_they_paid_for_me_caption, Flow.NONE) { onDebt(DebtKind.PAID_FOR_ME) }
+            KindDivider()
+            DebtKindRow(DebtKindStyle.BORROWED_ICON, DebtKindStyle.BORROWED_COLOUR, R.string.loans_i_borrowed_money, R.string.loans_i_borrowed_money_caption, Flow.IN) { onDebt(DebtKind.BORROWED) }
+            KindDivider()
+            DebtKindRow(DebtKindStyle.LENT_ICON, DebtKindStyle.LENT_COLOUR, R.string.loans_i_lent_money, R.string.loans_i_lent_money_caption, Flow.OUT) { onDebt(DebtKind.LENT) }
         }
     }
 }
 
 @Composable
-private fun KindCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(BtShapes.md).background(BtTheme.colors.bgSurfaceRaised), content = content)
-}
-
-@Composable
-private fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(BtTheme.colors.borderDefault))
-
-@Composable
-private fun KindRow(icon: String, colour: Long, title: Int, caption: Int, flow: Flow, onClick: () -> Unit) {
-    val c = BtTheme.colors
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        CategoryTile(icon, colour)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(stringResource(title), style = BtTheme.type.bodyStrong, color = c.textPrimary)
-            Text(stringResource(caption), style = BtTheme.type.caption, color = c.textSecondary)
-            FlowLine(flow)
-        }
-        Icon(Icons.Rounded.ChevronRight, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
-    }
-}
+private fun DebtKindRow(icon: String, colour: Long, title: Int, caption: Int, flow: Flow, onClick: () -> Unit) =
+    KindRow(stringResource(title), stringResource(caption), onClick, tile = { CategoryTile(icon, colour) }, footer = { FlowLine(flow) })
 
 @Composable
 private fun FlowLine(flow: Flow) {
@@ -789,7 +775,7 @@ private fun PayAllPage(draft: PayDraft, state: LoansUiState, vm: LoansViewModel)
                 KindCard {
                     Column {
                         draft.debts.forEachIndexed { i, balance ->
-                            if (i > 0) Divider()
+                            if (i > 0) KindDivider()
                             val where = state.categoryPath(balance.debt.categoryId)
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

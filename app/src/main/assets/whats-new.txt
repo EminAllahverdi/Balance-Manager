@@ -5,9 +5,11 @@
 # Write for the person using the app, plainly, one change per line.
 
 ## 1.13.0
+new | Add a receipt from a picture of its QR code, like a screenshot in your gallery | Çeki QR kodunun şəklindən, məsələn, qalereyadakı ekran şəklindən əlavə etmək olur
 new | Groceries has two more groups, Frozen and ready food and Personal care | Ərzaq hesabatında iki yeni qrup var: Dondurulmuş və hazır yeməklər, Şəxsi qulluq
 better | Far fewer grocery items fall under Other, in receipts you already added too | Daha az məhsul Digər qrupuna düşür, əvvəl əlavə etdiyiniz çeklərdə də
 better | In History's ring, The rest and No shop can be tapped too, to see what's in them | Tarixçədəki dairədə Qalanı və Mağazasız hissələrinə də toxunub içində nə olduğunu görmək olur
+better | The tours of Debts and Reports go further: adding a debt, paying it back, groceries and receipts | Borclar və Hesabatlar turları daha ətraflıdır: borc əlavə etmək, qaytarmaq, ərzaq və çeklər
 better | Recurring and Planned payments have one button to add, at the bottom | Müntəzəm və Planlı ödənişlərdə əlavə etmək üçün aşağıda bir düymə var
 fixed | Closing + asks about discarding only when you've typed or changed something | + pəncərəsini bağlayanda sual yalnız nəsə yazmısınızsa və ya dəyişmisinizsə verilir
 fixed | In the tours, the highlight opens right on its button | Turlarda işıqlandırma birbaşa öz düyməsinin üstündə açılır

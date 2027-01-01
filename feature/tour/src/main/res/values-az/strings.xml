@@ -9,9 +9,9 @@
     <string name="tour_caption_adding">Kateqoriya, məbləğ, hazırdır: üç toxunuş</string>
     <string name="tour_caption_bank">Bankınızın göndərdiyi ödənişlər, təsdiqə hazır</string>
     <string name="tour_caption_debts">Borc verilən, alınan, bölünən hesablar və bank kreditləri</string>
-    <string name="tour_caption_reports">Xərclər, onların sürəti və qəbzlərdən ərzaq</string>
+    <string name="tour_caption_reports">Xərclər, onların sürəti və çeklərdən ərzaq</string>
     <string name="tour_caption_planned">Xatırlatmalar və onlardan sonra qalan</string>
-    <string name="tour_caption_quicker">Vidjetlər, səs və Sürətli ayarlar düyməsi</string>
+    <string name="tour_caption_quicker">Vidcetlər, səs və Sürətli ayarlar düyməsi</string>
 
     <string name="tour_show_me">Göstər</string>
     <string name="tour_next">Növbəti</string>
@@ -39,15 +39,15 @@
     <string name="tour_reports_2_title">Nə qədər sürətlə gedir</string>
     <string name="tour_reports_2_body">Sürət xətti bu ayı gün-gün toplayır və keçən ayın qırıq xətti ilə müqayisə edir.</string>
     <string name="tour_reports_3_title">Ərzaq, məhsul-məhsul</string>
-    <string name="tour_reports_3_body">Ərzaq bölməsində qəbzin QR kodunu skan edin: pulun nəyə getdiyini və bu ayın necə olduğunu görəcəksiniz.</string>
+    <string name="tour_reports_3_body">Ərzaq bölməsində çekin QR kodunu skan edin: pulun nəyə getdiyini və bu ayın necə olduğunu görəcəksiniz.</string>
     <string name="tour_planned_1_title">Təkrarlanan ödənişlər</string>
     <string name="tour_planned_1_body">Kirayə, telefon, abunələr: müntəzəm ödəniş vaxtı çatanda xatırladır və + düyməsini doldurulmuş açır. Əlavə olunan kimi xatırlatma yox olur.</string>
     <string name="tour_planned_2_title">Bu ay nə qalır</string>
     <string name="tour_planned_2_body">Bu ay üçün birdəfəlik ödənişləri planlaşdırın, Əsas səhifə cəmin altında onlardan sonra nə qaldığını göstərəcək.</string>
-    <string name="tour_quicker_1_title">Vidjetlər</string>
+    <string name="tour_quicker_1_title">Vidcetlər</string>
     <string name="tour_quicker_1_body">Cibim-i ana ekrana qoyun: balans, bugünkü xərclər və bir toxunuşla kateqoriyalar, tətbiqi açmadan.</string>
     <string name="tour_quicker_2_title">Sadəcə deyin</string>
-    <string name="tour_quicker_2_body">Vidjetdəki mikrofona toxunun və ya Cibim ikonunu basıb saxlayın və Səslə əlavə et seçin. Nə ödədiyinizi deyin, + doldurulmuş açılacaq, əlavə etməyə hazır.</string>
+    <string name="tour_quicker_2_body">Vidcetdəki mikrofona toxunun və ya Cibim ikonunu basıb saxlayın və Səslə əlavə et seçin. Nə ödədiyinizi deyin, + doldurulmuş açılacaq, əlavə etməyə hazır.</string>
     <string name="tour_quicker_3_title">İstənilən yerdən</string>
     <string name="tour_quicker_3_body">Cibim düyməsini Sürətli ayarlara əlavə edin, ekranı aşağı çəkməklə nə etdiyinizdən asılı olmayaraq xərc əlavə edin.</string>
 
@@ -60,9 +60,20 @@
     <string name="tour_spot_bank_title">Burada aktiv edin</string>
     <string name="tour_spot_bank_body">Sonra Bank tətbiqləri bölməsində bankınızın tətbiqini seçin.</string>
     <string name="tour_spot_loans_title">Kreditlər və borclar</string>
-    <string name="tour_spot_loans_body">Hər iki tərəfə olan borclar və bank kreditləriniz.</string>
-    <string name="tour_spot_reports_title">İki hesabat</string>
-    <string name="tour_spot_reports_body">Xərclər və Ərzaq. Hər biri dövrünü ilk kartın küncündə seçir.</string>
+    <string name="tour_spot_loans_body">Hər iki tərəfə olan borclar və bank kreditləriniz. Növbəti düyməsi içəri aparır.</string>
+    <string name="tour_spot_loans_add_title">Buradan əlavə edin</string>
+    <string name="tour_spot_loans_add_body">Borc verilən və ya alınan pul, başqaları üçün ödədiyiniz hesab və ya bank krediti.</string>
+    <string name="tour_spot_loans_kinds_title">Hər birində pulun hara getdiyi yazılıb</string>
+    <string name="tour_spot_loans_kinds_body">Hesabınızdan çıxır, hesabınıza daxil olur, ya da siz qaytarana qədər heç nə dəyişmir.</string>
+    <string name="tour_spot_loans_person_title">Borcun qaytarılması</string>
+    <string name="tour_spot_loans_person_body">Ödə və ya Qaytarıldı borcun hamısını, yaxud bir hissəsini bağlayır, qalan məbləğ özü yenilənir.</string>
+    <string name="tour_spot_loans_person_example">Hər şəxsin belə bir kartı olur. Ödə və ya Qaytarıldı borcun hamısını, yaxud bir hissəsini bağlayır.</string>
+    <string name="tour_spot_spending_title">Xərclər</string>
+    <string name="tour_spot_spending_body">Həftə, ay və ya il üzrə, şəxslərə bölünmüş. Rəqəmlərinə baxmaq üçün sütuna toxunun.</string>
+    <string name="tour_spot_groceries_title">Ərzaq</string>
+    <string name="tour_spot_groceries_body">Bu ay keçən ayla və orta göstəricilərinizlə müqayisədə, sonra da pulun nəyə getdiyi.</string>
+    <string name="tour_spot_receipt_title">Çek əlavə et</string>
+    <string name="tour_spot_receipt_body">QR kodunu skan edin, kodun şəklini seçin, fiskal ID-ni yazın və ya çekin şəklini oxudun.</string>
     <string name="tour_spot_recurring_title">Müntəzəm ödənişlər</string>
     <string name="tour_spot_recurring_body">Təkrarlanan ödənişləri burada əlavə edin.</string>
     <string name="tour_spot_planned_title">Planlı ödənişlər</string>

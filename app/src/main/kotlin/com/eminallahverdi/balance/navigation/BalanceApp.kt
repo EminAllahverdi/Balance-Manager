@@ -202,13 +202,19 @@ fun BalanceApp(
         onClose = { toursOpen = false },
         onShowMe = { place ->
             // Whatever was open over Home, like Settings, goes, so a tab tapped afterwards doesn't bring it back.
-            if (place != TourPlace.SETTINGS) nav.popBackStack(nav.graph.findStartDestination().id, inclusive = false)
+            // A page inside a tab opens over it instead.
+            if (place != TourPlace.SETTINGS && place != TourPlace.LOANS) nav.popBackStack(nav.graph.findStartDestination().id, inclusive = false)
             when (place) {
                 TourPlace.HOME -> goToTab(HomeDestination)
                 TourPlace.ACCOUNTS -> goToTab(AccountsDestination)
+                TourPlace.LOANS -> nav.navigate(LoansDestination) { launchSingleTop = true }
                 TourPlace.REPORTS -> goToTab(InsightsDestination)
                 TourPlace.SETTINGS -> nav.navigate(SettingsDestination) { launchSingleTop = true }
             }
+        },
+        onShown = { place ->
+            if (place == TourPlace.LOANS) nav.popBackStack<LoansDestination>(inclusive = true)
+            toursOpen = true
         },
     )
     }

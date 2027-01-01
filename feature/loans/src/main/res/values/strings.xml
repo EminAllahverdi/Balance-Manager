@@ -6,6 +6,7 @@
     <string name="loans_bank_loans">Bank loans</string>
     <string name="loans_cards">Cards</string>
     <string name="loans_people">People</string>
+    <string name="loans_example">Example</string>
     <string name="loans_new_loan_or_debt">New loan or debt</string>
     <string name="loans_due_in">Due in %1$s</string>
     <string name="loans_still_to_pay">Still to pay</string>

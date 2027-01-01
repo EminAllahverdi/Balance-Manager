@@ -1,5 +1,6 @@
 package com.eminallahverdi.balance.navigation
 
+import com.eminallahverdi.balance.core.designsystem.component.TourSpotlight
 import com.eminallahverdi.balance.core.designsystem.component.TourSpots
 import com.eminallahverdi.balance.core.designsystem.component.tourTarget
 import androidx.annotation.StringRes
@@ -39,13 +40,19 @@ private enum class Report(@StringRes val label: Int) {
 @Composable
 internal fun ReportsRoute(onAddReceipt: (ReceiptEntry) -> Unit, onOpenCategory: (categoryId: Long, range: DateRange) -> Unit) {
     val c = BtTheme.colors
-    var shown by rememberSaveable { mutableStateOf(Report.SPENDING) }
+    var picked by rememberSaveable { mutableStateOf(Report.SPENDING) }
+    // Show me turns to the report it's about, and the one picked is back once it's over.
+    val shown = when (TourSpotlight.lit) {
+        TourSpots.REPORTS_SPENDING -> Report.SPENDING
+        TourSpots.REPORTS_GROCERIES, TourSpots.REPORTS_ADD -> Report.GROCERIES
+        else -> picked
+    }
     Column(Modifier.fillMaxSize().background(c.bgCanvas)) {
         Text(stringResource(R.string.app_reports), style = BtTheme.type.titleLarge, color = c.textPrimary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
         ScrollingTabs(
             options = Report.entries.map { stringResource(it.label) },
             selected = shown.ordinal,
-            onSelect = { shown = Report.entries[it] },
+            onSelect = { picked = Report.entries[it] },
             modifier = Modifier.padding(top = 4.dp).tourTarget(TourSpots.REPORTS_TABS),
         )
         Box(Modifier.weight(1f)) {

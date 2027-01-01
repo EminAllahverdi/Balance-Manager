@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.SouthEast
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +51,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eminallahverdi.balance.core.common.MoneyFormat
 import com.eminallahverdi.balance.core.designsystem.component.BtCard
+import com.eminallahverdi.balance.core.designsystem.component.TourSpotlight
+import com.eminallahverdi.balance.core.designsystem.component.TourSpots
+import com.eminallahverdi.balance.core.designsystem.component.tourTarget
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.FittedAmount
 import com.eminallahverdi.balance.core.designsystem.component.Overline
@@ -86,14 +91,19 @@ fun InsightsRoute(onOpenCategory: (categoryId: Long, range: DateRange) -> Unit =
     val state by viewModel.state.collectAsStateWithLifecycle()
     val c = BtTheme.colors
     var showAll by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    // Show me lights the first card, which isn't there to be lit when the page was left further down.
+    val lit = TourSpotlight.lit == TourSpots.REPORTS_SPENDING
+    LaunchedEffect(lit) { if (lit) listState.scrollToItem(0) }
 
     LazyColumn(
         Modifier.fillMaxSize().background(c.bgCanvas),
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val overview = state.overview ?: return@LazyColumn
-        item { ChartCard(state.period, overview, viewModel) }
+        item { Box(Modifier.tourTarget(TourSpots.REPORTS_SPENDING, scrolls = false)) { ChartCard(state.period, overview, viewModel) } }
         item { Stats(state, overview) }
         item { PaceCard(state.period, overview) }
         if (overview.changes.isNotEmpty()) {

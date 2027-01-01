@@ -11,27 +11,33 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.eminallahverdi.balance.core.designsystem.component.TourSpots
 import com.eminallahverdi.balance.core.model.Tour
 
 /** One page of a tour: what it shows playing, and two lines on what it means. */
 internal class TourPage(@StringRes val title: Int, @StringRes val body: Int, val scene: @Composable () -> Unit)
 
-/** One thing Show me lights on the real screen, with a tip beside it. */
-internal class SpotStep(val key: String, @StringRes val title: Int, @StringRes val body: Int)
+/**
+ * One thing Show me lights on the real screen at [place], with a tip beside it. [with] is lit along with it, like the tab a
+ * card belongs to, [exampleBody] is the tip when the screen had to make one up, and [corner] rounds the ring to its shape.
+ */
+internal class SpotStep(
+    val place: TourPlace,
+    val key: String,
+    @StringRes val title: Int,
+    @StringRes val body: Int,
+    val with: String? = null,
+    @StringRes val exampleBody: Int = body,
+    val corner: Dp = 16.dp,
+)
 
-/** The screen Show me opens for a tour. */
-enum class TourPlace { HOME, ACCOUNTS, REPORTS, SETTINGS }
+/** The screens Show me takes the app to. */
+enum class TourPlace { HOME, ACCOUNTS, LOANS, REPORTS, SETTINGS }
 
-/** Where Show me goes, or null for a tour about what lives outside the app, like widgets. */
-val Tour.place: TourPlace?
-    get() = when (this) {
-        Tour.ACCOUNTS, Tour.DEBTS, Tour.PLANNED -> TourPlace.ACCOUNTS
-        Tour.ADDING -> TourPlace.HOME
-        Tour.BANK -> TourPlace.SETTINGS
-        Tour.REPORTS -> TourPlace.REPORTS
-        Tour.QUICKER -> null
-    }
+/** Where Show me starts, or null for a tour about what lives outside the app, like widgets. */
+internal val Tour.place: TourPlace? get() = spots.firstOrNull()?.place
 
 @get:StringRes
 internal val Tour.caption: Int
@@ -94,16 +100,31 @@ internal val Tour.pages: List<TourPage>
 internal val Tour.spots: List<SpotStep>
     get() = when (this) {
         Tour.ACCOUNTS -> listOf(
-            SpotStep(TourSpots.ACCOUNTS_ADD, R.string.tour_spot_accounts_add_title, R.string.tour_spot_accounts_add_body),
-            SpotStep(TourSpots.ACCOUNTS_TRANSFER, R.string.tour_spot_accounts_transfer_title, R.string.tour_spot_accounts_transfer_body),
+            SpotStep(TourPlace.ACCOUNTS, TourSpots.ACCOUNTS_ADD, R.string.tour_spot_accounts_add_title, R.string.tour_spot_accounts_add_body),
+            SpotStep(TourPlace.ACCOUNTS, TourSpots.ACCOUNTS_TRANSFER, R.string.tour_spot_accounts_transfer_title, R.string.tour_spot_accounts_transfer_body),
         )
-        Tour.ADDING -> listOf(SpotStep(TourSpots.ADD, R.string.tour_spot_add_title, R.string.tour_spot_add_body))
-        Tour.BANK -> listOf(SpotStep(TourSpots.SETTINGS_BANK, R.string.tour_spot_bank_title, R.string.tour_spot_bank_body))
-        Tour.DEBTS -> listOf(SpotStep(TourSpots.ACCOUNTS_LOANS, R.string.tour_spot_loans_title, R.string.tour_spot_loans_body))
-        Tour.REPORTS -> listOf(SpotStep(TourSpots.REPORTS_TABS, R.string.tour_spot_reports_title, R.string.tour_spot_reports_body))
+        Tour.ADDING -> listOf(SpotStep(TourPlace.HOME, TourSpots.ADD, R.string.tour_spot_add_title, R.string.tour_spot_add_body))
+        Tour.BANK -> listOf(SpotStep(TourPlace.SETTINGS, TourSpots.SETTINGS_BANK, R.string.tour_spot_bank_title, R.string.tour_spot_bank_body))
+        Tour.DEBTS -> listOf(
+            SpotStep(TourPlace.ACCOUNTS, TourSpots.ACCOUNTS_LOANS, R.string.tour_spot_loans_title, R.string.tour_spot_loans_body),
+            SpotStep(TourPlace.LOANS, TourSpots.LOANS_ADD, R.string.tour_spot_loans_add_title, R.string.tour_spot_loans_add_body),
+            SpotStep(TourPlace.LOANS, TourSpots.LOANS_KINDS, R.string.tour_spot_loans_kinds_title, R.string.tour_spot_loans_kinds_body, corner = 28.dp),
+            SpotStep(
+                TourPlace.LOANS,
+                TourSpots.LOANS_PERSON,
+                R.string.tour_spot_loans_person_title,
+                R.string.tour_spot_loans_person_body,
+                exampleBody = R.string.tour_spot_loans_person_example,
+            ),
+        )
+        Tour.REPORTS -> listOf(
+            SpotStep(TourPlace.REPORTS, TourSpots.REPORTS_SPENDING, R.string.tour_spot_spending_title, R.string.tour_spot_spending_body, with = TourSpots.REPORTS_TABS),
+            SpotStep(TourPlace.REPORTS, TourSpots.REPORTS_GROCERIES, R.string.tour_spot_groceries_title, R.string.tour_spot_groceries_body, with = TourSpots.REPORTS_TABS),
+            SpotStep(TourPlace.REPORTS, TourSpots.REPORTS_ADD, R.string.tour_spot_receipt_title, R.string.tour_spot_receipt_body),
+        )
         Tour.PLANNED -> listOf(
-            SpotStep(TourSpots.ACCOUNTS_RECURRING, R.string.tour_spot_recurring_title, R.string.tour_spot_recurring_body),
-            SpotStep(TourSpots.ACCOUNTS_PLANNED, R.string.tour_spot_planned_title, R.string.tour_spot_planned_body),
+            SpotStep(TourPlace.ACCOUNTS, TourSpots.ACCOUNTS_RECURRING, R.string.tour_spot_recurring_title, R.string.tour_spot_recurring_body),
+            SpotStep(TourPlace.ACCOUNTS, TourSpots.ACCOUNTS_PLANNED, R.string.tour_spot_planned_title, R.string.tour_spot_planned_body),
         )
         Tour.QUICKER -> emptyList()
     }
