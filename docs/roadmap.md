@@ -69,12 +69,19 @@ Opening + on its grid and closing it straight away doesn't ask in the code. If t
 
 **Done when:** each way in closes without asking when untouched, still asks after one change, and tests cover both.
 
+### Small things
+
+- Undo is worded two ways in Azerbaijani: Geri al on Accounts, Geri qaytar on To confirm and in +. Pick one.
+- `docs/ios.md` says there are 163 boards. There are 201.
+
 ## To see on a real phone
 
 Built, but only tried on the emulator or with made-up text.
 
-- How the bank words a cancelled or declined payment, and money arriving. The words the app looks for are a guess. Copy one from Not read on To confirm.
+- How the bank words a cancelled or declined payment. The words the app looks for are a guess. Copy one from Not read on To confirm.
+- A payment by instalment card whose notification has a cashback line: one wasn't read in November 2026. 1.2.0 was meant to fix it, but that hasn't been confirmed.
 - Receipts from more shops: other tills may print their rows differently.
+- The tours' pages reworded in 1.12.0, in Azerbaijani: only the English ones were looked at on screen.
 - The widget picker's previews (Android 12 and up), and Home's notice when a backup is overdue.
 - Onboarding's notification question (Android 13 and up), and restoring from Drive during onboarding.
 
