@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -62,6 +61,7 @@ import com.eminallahverdi.balance.core.designsystem.component.CategoryChipRow
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.EditorField
 import com.eminallahverdi.balance.core.designsystem.component.EditorTitle
+import com.eminallahverdi.balance.core.designsystem.component.FloatingAddButton
 import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.PersonDot
 import com.eminallahverdi.balance.core.designsystem.component.PrimaryButton
@@ -83,32 +83,34 @@ fun PlannedRoute(onBack: () -> Unit, viewModel: PlannedViewModel = hiltViewModel
     val state by viewModel.state.collectAsStateWithLifecycle()
     val c = BtTheme.colors
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(c.bgCanvas).navigationBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.recurring_back), onBack)
-                Text(stringResource(R.string.recurring_planned_payments), style = BtTheme.type.titleLarge, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                BtIconButton(Icons.Rounded.Add, stringResource(R.string.recurring_plan_a_payment), viewModel::newPayment)
+    Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
+        // The bottom padding keeps the last row clear of the add button.
+        LazyColumn(
+            Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.recurring_back), onBack)
+                    Text(stringResource(R.string.recurring_planned_payments), style = BtTheme.type.titleLarge, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+            }
+            if (state.loading) return@LazyColumn
+            if (state.toPay.isNotEmpty()) {
+                item(key = "sum") { Sum(state) }
+            } else if (state.statuses.isEmpty()) {
+                item(key = "hint") { Text(stringResource(R.string.recurring_planned_hint), style = BtTheme.type.body, color = c.textMuted, modifier = Modifier.padding(4.dp)) }
+            }
+            section("pay", R.string.recurring_to_pay, state.toPay) { PlannedRow(it, state, viewModel) }
+            section("later", R.string.recurring_later, state.later) { PlannedRow(it, state, viewModel) }
+            section("paid", R.string.recurring_paid, state.paid) { PlannedRow(it, state, viewModel) }
+            section("offered", R.string.recurring_from_recurring, state.offered) { OfferedRow(it, state, viewModel) }
+            if (state.statuses.isNotEmpty() || state.offered.isNotEmpty()) {
+                item(key = "how") { Text(stringResource(R.string.recurring_planned_how), style = BtTheme.type.caption, color = c.textMuted, modifier = Modifier.padding(horizontal = 4.dp)) }
             }
         }
-        if (state.loading) return@LazyColumn
-        if (state.toPay.isNotEmpty()) {
-            item(key = "sum") { Sum(state) }
-        } else if (state.statuses.isEmpty()) {
-            item(key = "hint") { Text(stringResource(R.string.recurring_planned_hint), style = BtTheme.type.body, color = c.textMuted, modifier = Modifier.padding(4.dp)) }
-            item(key = "first") { PrimaryButton(stringResource(R.string.recurring_plan_a_payment), viewModel::newPayment) }
-        }
-        section("pay", R.string.recurring_to_pay, state.toPay) { PlannedRow(it, state, viewModel) }
-        section("later", R.string.recurring_later, state.later) { PlannedRow(it, state, viewModel) }
-        section("paid", R.string.recurring_paid, state.paid) { PlannedRow(it, state, viewModel) }
-        section("offered", R.string.recurring_from_recurring, state.offered) { OfferedRow(it, state, viewModel) }
-        if (state.statuses.isNotEmpty() || state.offered.isNotEmpty()) {
-            item(key = "how") { Text(stringResource(R.string.recurring_planned_how), style = BtTheme.type.caption, color = c.textMuted, modifier = Modifier.padding(horizontal = 4.dp)) }
-        }
+        FloatingAddButton(stringResource(R.string.recurring_plan_a_payment), viewModel::newPayment, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
     }
 
     state.editor?.let { PlannedSheet(it, state, viewModel) }

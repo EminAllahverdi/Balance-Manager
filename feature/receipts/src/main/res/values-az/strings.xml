@@ -56,9 +56,11 @@
     <string name="receipts_group_bread">Çörək və un məmulatları</string>
     <string name="receipts_group_fruit_veg">Meyvə və tərəvəz</string>
     <string name="receipts_group_staples">Bakaleya</string>
+    <string name="receipts_group_frozen">Dondurulmuş və hazır yeməklər</string>
     <string name="receipts_group_drinks">İçkilər</string>
     <string name="receipts_group_sweets">Şirniyyat və qəlyanaltılar</string>
     <string name="receipts_group_household">Məişət</string>
+    <string name="receipts_group_care">Şəxsi qulluq</string>
     <string name="receipts_group_other">Digər</string>
     <plurals name="receipts_total_from_receipts">
         <item quantity="one">%1$d çekdən %2$s</item>

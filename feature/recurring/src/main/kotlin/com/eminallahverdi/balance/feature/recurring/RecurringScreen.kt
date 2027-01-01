@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,8 +37,8 @@ import com.eminallahverdi.balance.core.designsystem.component.BtCard
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtIconButton
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
+import com.eminallahverdi.balance.core.designsystem.component.FloatingAddButton
 import com.eminallahverdi.balance.core.designsystem.component.Overline
-import com.eminallahverdi.balance.core.designsystem.component.PrimaryButton
 import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
 import com.eminallahverdi.balance.core.model.RecurringFrequency
 import com.eminallahverdi.balance.core.model.RecurringPayment
@@ -59,73 +58,75 @@ fun RecurringRoute(onBack: () -> Unit, onAddPayment: (Long) -> Unit, viewModel: 
     val c = BtTheme.colors
     val askForNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(c.bgCanvas).navigationBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.recurring_back), onBack)
-                Text(stringResource(R.string.recurring_payments), style = BtTheme.type.titleLarge, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                BtIconButton(Icons.Rounded.Add, stringResource(R.string.recurring_new_payment), viewModel::newPayment)
-            }
-        }
-        if (!state.loading && state.payments.isEmpty()) {
+    Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
+        // The bottom padding keeps the last row clear of the add button.
+        LazyColumn(
+            Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             item {
-                Text(
-                    stringResource(R.string.recurring_hint),
-                    style = BtTheme.type.body,
-                    color = c.textMuted,
-                    modifier = Modifier.padding(4.dp),
-                )
-            }
-            item { PrimaryButton(stringResource(R.string.recurring_add_a_payment), viewModel::newPayment) }
-        }
-        if (state.payments.isNotEmpty()) {
-            item {
-                val count = state.payments.size
-                Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Overline(pluralStringResource(R.plurals.recurring_about_a_month, count, count))
-                    Text(MoneyFormat.format(state.monthlyCost), style = BtTheme.type.amountLarge, color = c.textPrimary)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.recurring_back), onBack)
+                    Text(stringResource(R.string.recurring_payments), style = BtTheme.type.titleLarge, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
             }
-        }
-        if (state.due.isNotEmpty()) {
-            item(key = "due") { Overline(stringResource(R.string.recurring_due), Modifier.padding(top = 8.dp, start = 4.dp)) }
-            items(state.due, key = { "d${it.id}" }) { payment -> DueCard(payment, state, viewModel, onAddPayment) }
-        }
-        if (state.upcoming.isNotEmpty()) {
-            item(key = "upcoming") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline(stringResource(R.string.recurring_upcoming), Modifier.padding(top = 8.dp, start = 4.dp))
-                    BtCard {
-                        Column {
-                            state.upcoming.forEachIndexed { i, payment ->
-                                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.borderDefault))
-                                PaymentRow(payment, state, Modifier.clickable { viewModel.edit(payment) })
+            if (!state.loading && state.payments.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.recurring_hint),
+                        style = BtTheme.type.body,
+                        color = c.textMuted,
+                        modifier = Modifier.padding(4.dp),
+                    )
+                }
+            }
+            if (state.payments.isNotEmpty()) {
+                item {
+                    val count = state.payments.size
+                    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Overline(pluralStringResource(R.plurals.recurring_about_a_month, count, count))
+                        Text(MoneyFormat.format(state.monthlyCost), style = BtTheme.type.amountLarge, color = c.textPrimary)
+                    }
+                }
+            }
+            if (state.due.isNotEmpty()) {
+                item(key = "due") { Overline(stringResource(R.string.recurring_due), Modifier.padding(top = 8.dp, start = 4.dp)) }
+                items(state.due, key = { "d${it.id}" }) { payment -> DueCard(payment, state, viewModel, onAddPayment) }
+            }
+            if (state.upcoming.isNotEmpty()) {
+                item(key = "upcoming") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Overline(stringResource(R.string.recurring_upcoming), Modifier.padding(top = 8.dp, start = 4.dp))
+                        BtCard {
+                            Column {
+                                state.upcoming.forEachIndexed { i, payment ->
+                                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.borderDefault))
+                                    PaymentRow(payment, state, Modifier.clickable { viewModel.edit(payment) })
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-        if (state.repeats.isNotEmpty()) {
-            item(key = "repeats") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline(stringResource(R.string.recurring_seen_repeating), Modifier.padding(top = 8.dp, start = 4.dp))
-                    BtCard {
-                        Column {
-                            state.repeats.forEachIndexed { i, repeat ->
-                                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.borderDefault))
-                                RepeatRow(repeat, state, viewModel)
+            if (state.repeats.isNotEmpty()) {
+                item(key = "repeats") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Overline(stringResource(R.string.recurring_seen_repeating), Modifier.padding(top = 8.dp, start = 4.dp))
+                        BtCard {
+                            Column {
+                                state.repeats.forEachIndexed { i, repeat ->
+                                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.borderDefault))
+                                    RepeatRow(repeat, state, viewModel)
+                                }
                             }
                         }
+                        Text(stringResource(R.string.recurring_seen_repeating_hint), style = BtTheme.type.caption, color = c.textMuted, modifier = Modifier.padding(horizontal = 4.dp))
                     }
-                    Text(stringResource(R.string.recurring_seen_repeating_hint), style = BtTheme.type.caption, color = c.textMuted, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
         }
+        FloatingAddButton(stringResource(R.string.recurring_add_a_payment), viewModel::newPayment, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
     }
 
     state.editor?.let { draft ->

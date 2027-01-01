@@ -88,8 +88,47 @@ data class QuickDebt(val type: DebtType, val who: String = "", val parts: Int? =
     fun plus(added: List<String>, known: List<String>): QuickDebt = copy(who = joinNames(withNames(names, added, known)))
 }
 
-/** What the user types on an entry: the amount, shop, note and a debt's names. */
-data class QuickAddTyped(val amountText: String = "", val merchant: String = "", val note: String = "", val who: String = "", val nameTyped: String = "", val newSub: String = "")
+/**
+ * What the user can type or pick on an entry, to tell whether closing it would lose anything. The category isn't here: on
+ * its own it's one tap to pick again, except on an entry being changed, where a new [categoryId] is a change like any other.
+ */
+data class QuickAddTyped(
+    val amountText: String = "",
+    val merchant: String = "",
+    val note: String = "",
+    val who: String = "",
+    val nameTyped: String = "",
+    val newSub: String = "",
+    val parts: Int? = null,
+    val splitEvenly: Boolean = true,
+    val subCategoryId: Long? = null,
+    val personId: Long? = null,
+    val accountId: Long? = null,
+    val toAccountId: Long? = null,
+    val date: LocalDate? = null,
+    val categoryId: Long? = null,
+) {
+    /** This as the point to compare with, after the app itself turned [before] into [after]: only what it touched moves. */
+    internal fun movedBy(before: QuickAddTyped, after: QuickAddTyped): QuickAddTyped {
+        fun <T> moved(of: (QuickAddTyped) -> T): T = if (of(before) != of(after)) of(after) else of(this)
+        return QuickAddTyped(
+            amountText = moved { it.amountText },
+            merchant = moved { it.merchant },
+            note = moved { it.note },
+            who = moved { it.who },
+            nameTyped = moved { it.nameTyped },
+            newSub = moved { it.newSub },
+            parts = moved { it.parts },
+            splitEvenly = moved { it.splitEvenly },
+            subCategoryId = moved { it.subCategoryId },
+            personId = moved { it.personId },
+            accountId = moved { it.accountId },
+            toAccountId = moved { it.toAccountId },
+            date = moved { it.date },
+            categoryId = moved { it.categoryId },
+        )
+    }
+}
 
 /** A shop used often, and the category it was last filed under. */
 data class FrequentMerchant(val merchant: Merchant, val category: Category)
@@ -152,14 +191,30 @@ data class QuickAddUiState(
     /** The eye on Home hides what came in and what moved here too, as it does on To confirm. Spending always shows. */
     val hideAmounts: Boolean = false,
     val saved: Boolean = false,
-    /** What was typed when this entry opened, filled in or not; anything typed since makes closing ask first. */
+    /** What the entry held when it opened, with whatever the app has filled in since: anything beyond it is the user's own. */
     val typedAtStart: QuickAddTyped? = null,
     /** A new sub-category picked for this entry, made when it's saved. */
     val newSub: NewSubCategory? = null,
     /** What's in the text bar while a new sub-category is being named. */
     val subTyped: String = "",
 ) {
-    val typed: QuickAddTyped get() = QuickAddTyped(amountText, merchant, note, debt?.who.orEmpty(), debt?.nameTyped.orEmpty(), newSubName ?: subTyped.trim())
+    val typed: QuickAddTyped
+        get() = QuickAddTyped(
+            amountText = amountText,
+            merchant = merchant,
+            note = note,
+            who = debt?.who.orEmpty(),
+            nameTyped = debt?.nameTyped.orEmpty(),
+            newSub = newSubName ?: subTyped.trim(),
+            parts = debt?.parts,
+            splitEvenly = debt?.splitEvenly ?: true,
+            subCategoryId = subCategoryId,
+            personId = personId,
+            accountId = accountId,
+            toAccountId = toAccountId,
+            date = date,
+            categoryId = categoryId.takeIf { editing != null },
+        )
 
     /** The new sub-category's name, while the category it was named under is still the one picked. */
     val newSubName: String? get() = newSub?.takeIf { it.parentId == categoryId }?.name
@@ -174,7 +229,10 @@ data class QuickAddUiState(
     /** What's typed isn't a sub-category of this one yet. */
     val isNewSub: Boolean get() = subTyped.isNotBlank() && subCategories.none { it.name.trim().caseKey() == subTyped.trim().caseKey() }
 
-    /** Something was typed and not saved, so swiping the sheet away, tapping outside it or Back asks before losing it. */
+    /**
+     * The user typed or picked something and hasn't saved it, so swiping the sheet away, tapping outside it or Back asks
+     * before losing it. What the app filled in by itself, like a category's usual shop, is nothing to lose.
+     */
     val hasUnsaved: Boolean get() = !loading && !saved && typedAtStart != null && typed != typedAtStart
 
     /**
@@ -314,7 +372,7 @@ class QuickAddViewModel @Inject constructor(
                     val requested = topLevel(categories, startKind).firstOrNull { it.id == requestedCategory }.takeIf { firstLoad }
                     _state.update { s ->
                         val accountId = s.accountId ?: active.firstOrNull { it.id == defaultAccount }?.id ?: active.firstOrNull()?.id
-                        s.copy(
+                        val filled = s.copy(
                             loading = false,
                             step = if (s.loading) s.debt?.let { debtStep(it, s.categoryId) } ?: startStep(startKind, s.categoryId ?: requested?.id) else s.step,
                             kind = if (s.loading) startKind else s.kind,
@@ -327,6 +385,7 @@ class QuickAddViewModel @Inject constructor(
                             people = people.filterNot { it.isArchived },
                             personId = s.personId ?: people.firstOrNull()?.id,
                         )
+                        s.byApp { filled }
                     }
                     if (firstLoad) {
                         _state.update { it.copy(typedAtStart = it.typed) }
@@ -469,7 +528,7 @@ class QuickAddViewModel @Inject constructor(
     }
 
     fun setKind(kind: TransactionKind) {
-        _state.update { it.withKind(kind) }
+        _state.update { it.byApp { withKind(kind) } }
         _state.value.category?.let { category -> viewModelScope.launch { loadUsualMerchants(category) } }
     }
 
@@ -479,7 +538,7 @@ class QuickAddViewModel @Inject constructor(
      * category it was guessed as.
      */
     fun pickDebt(type: DebtType) {
-        _state.update { it.withDebt(type) }
+        _state.update { it.byApp { withDebt(type) } }
         _state.value.category?.takeIf { _state.value.step == QuickAddStep.ENTRY }?.let { category -> viewModelScope.launch { loadUsualMerchants(category) } }
     }
 
@@ -487,9 +546,7 @@ class QuickAddViewModel @Inject constructor(
      * Paying someone back, or them paying: what's left starts in the amount, and the account is where it goes or comes from.
      * A bank payment keeps the amount the bank sent, up to what's left.
      */
-    fun payBack(owed: OwedTo) = _state.update {
-        it.copy(debt = QuickDebt(DebtType.PAID_BACK, who = owed.name, owed = owed), amountText = bankPayBack(it.pending?.amount, owed.left).toInputText(), categoryId = null, step = QuickAddStep.ENTRY)
-    }
+    fun payBack(owed: OwedTo) = _state.update { it.byApp { payingBack(owed) } }
 
     /** A bank entry, opened to check: filled in as To confirm's Edit does, and saving it takes it off To confirm. */
     fun openPending(item: PendingItem) {
@@ -573,7 +630,7 @@ class QuickAddViewModel @Inject constructor(
     fun forgetDeleted() = _state.update { it.copy(deleted = null) }
 
     /** Back to the Debt tab's first page, as tapping the kind on an entry does. */
-    fun showDebtKinds() = _state.update { it.copy(step = QuickAddStep.DEBT, debt = null, categoryId = null, subCategoryId = null, typing = null) }
+    fun showDebtKinds() = _state.update { it.byApp { copy(step = QuickAddStep.DEBT, debt = null, categoryId = null, subCategoryId = null, typing = null) } }
 
     fun setWho(text: String) = _state.update { s -> s.copy(debt = s.debt?.copy(who = text)) }
 
@@ -628,12 +685,10 @@ class QuickAddViewModel @Inject constructor(
     }
 
     private fun pick(category: Category, fromGrid: Boolean, frequent: Merchant? = null) {
-        _state.update {
-            it.copy(categoryId = category.id, subCategoryId = null, merchant = frequent?.name ?: it.merchant, step = QuickAddStep.ENTRY, pickedFromGrid = fromGrid)
-        }
+        _state.update { it.copy(categoryId = category.id).byApp { copy(subCategoryId = null, merchant = frequent?.name ?: merchant, step = QuickAddStep.ENTRY, pickedFromGrid = fromGrid) } }
         viewModelScope.launch {
             val suggestion = transactions.suggestFor(category, subCategoriesOf(category))
-            _state.update { it.withSuggestion(suggestion, frequent) }
+            _state.update { it.byApp { withSuggestion(suggestion, frequent) } }
         }
     }
 
@@ -880,7 +935,23 @@ internal fun QuickAddUiState.freshAfter(added: PendingItem): QuickAddUiState = c
     debt = null,
     added = added,
     skipped = null,
-    typedAtStart = QuickAddTyped(),
+).let { it.copy(typedAtStart = it.typed) }
+
+/**
+ * A [change] the app makes by itself, like a category's usual shop, person and account, or what's left to pay back. What it
+ * touches becomes part of what the entry started with, so closing asks only about what the user typed or picked.
+ */
+internal inline fun QuickAddUiState.byApp(change: QuickAddUiState.() -> QuickAddUiState): QuickAddUiState {
+    val after = change()
+    return after.copy(typedAtStart = typedAtStart?.movedBy(typed, after.typed))
+}
+
+/** Paying [owed] back, or being paid by them, with what's left filled in. */
+internal fun QuickAddUiState.payingBack(owed: OwedTo): QuickAddUiState = copy(
+    debt = QuickDebt(DebtType.PAID_BACK, who = owed.name, owed = owed),
+    amountText = bankPayBack(pending?.amount, owed.left).toInputText(),
+    categoryId = null,
+    step = QuickAddStep.ENTRY,
 )
 
 /**
@@ -928,7 +999,7 @@ internal fun QuickAddUiState.withSubCategory(id: Long?): QuickAddUiState {
 internal fun QuickAddUiState.afterBack(): QuickAddUiState? = when {
     typing != null -> doneTyping()
     step == QuickAddStep.ENTRY && pickedFromGrid -> copy(step = QuickAddStep.CATEGORY)
-    isDebt && step != QuickAddStep.DEBT && editing == null -> copy(step = QuickAddStep.DEBT, debt = null, categoryId = null, subCategoryId = null)
+    isDebt && step != QuickAddStep.DEBT && editing == null -> byApp { copy(step = QuickAddStep.DEBT, debt = null, categoryId = null, subCategoryId = null) }
     else -> null
 }
 

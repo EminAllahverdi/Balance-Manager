@@ -99,15 +99,13 @@ class HistoryViewModel @Inject constructor(
     fun setMonth(month: YearMonth?) = filter.update { it.copy(month = month, span = null) }
     fun setQuery(query: String) = filter.update { it.copy(query = query) }
     fun setPerson(id: Long?) = filter.update { it.copy(personId = id) }
-    fun setCategory(id: Long?) = filter.update { it.copy(categoryId = id) }
+    fun setCategory(id: Long?) = filter.update { it.withCategory(id) }
+    fun clearShopPart() = filter.update { it.copy(shopPart = null) }
     fun setAccount(id: Long?) = filter.update { it.copy(accountId = id) }
     fun setRingBy(by: RingBy) = ringBy.update { by }
 
-    /** A part of the ring tapped: the list narrows to that category, or to that shop through the search. */
-    fun narrowTo(slice: RingSlice) {
-        slice.categoryId?.let { id -> filter.update { it.copy(categoryId = id) } }
-        slice.shop?.let { name -> filter.update { it.copy(query = name) } }
-    }
+    /** A part of the ring tapped: the list narrows to what it stands for. */
+    fun narrowTo(slice: RingSlice) = filter.update { it.narrowedTo(slice) }
 
     fun clearFilters() = filter.update { it.cleared() }
     fun delete(id: Long) { viewModelScope.launch { transactions.delete(id) } }

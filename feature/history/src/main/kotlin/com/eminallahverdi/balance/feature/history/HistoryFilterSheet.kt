@@ -51,7 +51,7 @@ internal fun HistoryFilterSheet(sheet: FilterSheet, state: HistoryUiState, vm: H
                 OptionRow(stringResource(R.string.history_all_time), filter.month == null && filter.span == null, onClick = { choose { vm.setMonth(null) } })
                 MonthPicker(filter.month) { month -> choose { vm.setMonth(month) } }
             }
-            FilterSheet.CATEGORY -> CategoryPicker(state.categories, filter.categoryId) { id -> choose { vm.setCategory(id) } }
+            FilterSheet.CATEGORY -> CategoryPicker(state.categories, filter.categoryId, all = filter.categoryId == null && filter.categoryPart == null) { id -> choose { vm.setCategory(id) } }
             FilterSheet.PERSON -> {
                 OptionRow(stringResource(R.string.history_everyone), filter.personId == null, onClick = { choose { vm.setPerson(null) } })
                 state.people.forEach { person ->
@@ -74,8 +74,8 @@ internal fun HistoryFilterSheet(sheet: FilterSheet, state: HistoryUiState, vm: H
 }
 
 @Composable
-private fun CategoryPicker(categories: List<Category>, selected: Long?, onSelect: (Long?) -> Unit) {
-    OptionRow(stringResource(R.string.history_all_categories), selected == null, onClick = { onSelect(null) })
+private fun CategoryPicker(categories: List<Category>, selected: Long?, all: Boolean, onSelect: (Long?) -> Unit) {
+    OptionRow(stringResource(R.string.history_all_categories), all, onClick = { onSelect(null) })
     listOf(CategoryType.EXPENSE to stringResource(R.string.history_expense), CategoryType.INCOME to stringResource(R.string.history_income)).forEach { (type, title) ->
         val group = categories.filter { it.type == type }
         if (group.isNotEmpty()) {

@@ -48,5 +48,7 @@
     <string name="history_by_sub_category">Alt kateqoriyalar</string>
     <string name="history_by_shop">Mağazalar</string>
     <string name="history_no_shop">Mağazasız</string>
+    <string name="history_other_shops">Digər mağazalar</string>
+    <string name="history_other_categories">Digər kateqoriyalar</string>
     <string name="history_show_only">Yalnız %1$s göstər</string>
 </resources>

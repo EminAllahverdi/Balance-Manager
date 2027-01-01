@@ -48,5 +48,7 @@
     <string name="history_by_sub_category">Sub-categories</string>
     <string name="history_by_shop">Shops</string>
     <string name="history_no_shop">No shop</string>
+    <string name="history_other_shops">Other shops</string>
+    <string name="history_other_categories">Other categories</string>
     <string name="history_show_only">Show only %1$s</string>
 </resources>

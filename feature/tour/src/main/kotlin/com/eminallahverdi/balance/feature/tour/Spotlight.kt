@@ -1,6 +1,7 @@
 package com.eminallahverdi.balance.feature.tour
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,13 +69,19 @@ internal fun SpotlightOverlay(step: SpotStep, label: String, last: Boolean, onNe
 
     val pad = with(density) { 8.dp.toPx() }
     val target = TourSpotlight.bounds[step.key]?.translate(-origin)?.inflate(pad)
-    // The hole glides from one place to the next.
-    val left by animateFloatAsState(target?.left ?: 0f, tween(MOVE_MS), label = "left")
-    val top by animateFloatAsState(target?.top ?: 0f, tween(MOVE_MS), label = "top")
-    val right by animateFloatAsState(target?.right ?: 0f, tween(MOVE_MS), label = "right")
-    val bottom by animateFloatAsState(target?.bottom ?: 0f, tween(MOVE_MS), label = "bottom")
-    val hole = if (target != null) Rect(left, top, right, bottom) else null
-    val visible by animateFloatAsState(if (target != null || waited) 1f else 0f, tween(MOVE_MS), label = "shown")
+    // A page slides in, so nothing shows until its control has come to rest. The hole then opens right on it, and follows it
+    // if it moves. Only from one step to the next, with both in sight, does it glide.
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(target) {
+        if (target == null) settled = false else if (!settled) { delay(SETTLE_MS); settled = true }
+    }
+    val shown = remember { arrayOfNulls<Rect>(1) }
+    val from = remember(step.key) { shown[0] }
+    val glide = remember(step.key) { Animatable(if (from == null) 1f else 0f) }
+    LaunchedEffect(step.key) { glide.animateTo(1f, tween(MOVE_MS)) }
+    val hole = target?.let { if (from == null) it else lerp(from, it, glide.value) }
+    SideEffect { shown[0] = hole }
+    val visible by animateFloatAsState(if (settled || waited) 1f else 0f, tween(MOVE_MS), label = "shown")
     val scrim = c.scrim.copy(alpha = maxOf(c.scrim.alpha, 0.62f))
     val ring = c.accentFill
 
@@ -142,4 +151,5 @@ private fun TipPlacement(hole: Rect?, modifier: Modifier = Modifier, content: @C
 }
 
 private const val MOVE_MS = 260
+private const val SETTLE_MS = 60L
 private const val MISSING_AFTER_MS = 1500L

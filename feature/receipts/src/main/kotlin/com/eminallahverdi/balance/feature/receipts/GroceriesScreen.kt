@@ -28,6 +28,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.BakeryDining
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.rounded.LocalDrink
 import androidx.compose.material.icons.rounded.RiceBowl
 import androidx.compose.material.icons.rounded.SetMeal
 import androidx.compose.material.icons.rounded.ShoppingBasket
+import androidx.compose.material.icons.rounded.Soap
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,6 +90,7 @@ import com.eminallahverdi.balance.core.designsystem.component.toColor
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
 import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
 import com.eminallahverdi.balance.core.designsystem.theme.CategoryPalette
+import com.eminallahverdi.balance.core.designsystem.theme.tileGlyph
 import com.eminallahverdi.balance.core.designsystem.theme.TILE_TINT
 import com.eminallahverdi.balance.core.model.GroceryReport
 import com.eminallahverdi.balance.core.model.ItemGroup
@@ -276,19 +279,37 @@ private val ItemGroup.icon: ImageVector
         ItemGroup.BREAD -> Icons.Rounded.BakeryDining
         ItemGroup.FRUIT_VEG -> Icons.Rounded.Eco
         ItemGroup.STAPLES -> Icons.Rounded.RiceBowl
+        ItemGroup.FROZEN -> Icons.Rounded.AcUnit
         ItemGroup.DRINKS -> Icons.Rounded.LocalDrink
         ItemGroup.SWEETS -> Icons.Rounded.Cake
         ItemGroup.HOUSEHOLD -> Icons.Rounded.CleaningServices
+        ItemGroup.CARE -> Icons.Rounded.Soap
         ItemGroup.OTHER -> Icons.Rounded.ShoppingBasket
     }
 
-private val ItemGroup.colour: Long get() = CategoryPalette[(ordinal * 3) % CategoryPalette.size]
+/** Each group keeps its colour whatever is added beside it. */
+private val ItemGroup.colour: Long
+    get() = CategoryPalette[
+        when (this) {
+            ItemGroup.DAIRY -> 0
+            ItemGroup.MEAT_FISH -> 3
+            ItemGroup.BREAD -> 6
+            ItemGroup.FRUIT_VEG -> 9
+            ItemGroup.STAPLES -> 12
+            ItemGroup.FROZEN -> 7
+            ItemGroup.DRINKS -> 2
+            ItemGroup.SWEETS -> 5
+            ItemGroup.HOUSEHOLD -> 8
+            ItemGroup.CARE -> 4
+            ItemGroup.OTHER -> 11
+        },
+    ]
 
 @Composable
 private fun GroupTile(group: ItemGroup) {
     val hue = group.colour.toColor()
     Box(Modifier.size(36.dp).clip(BtShapes.md).background(hue.copy(alpha = TILE_TINT)), contentAlignment = Alignment.Center) {
-        Icon(group.icon, null, tint = hue, modifier = Modifier.size(20.dp))
+        Icon(group.icon, null, tint = BtTheme.colors.tileGlyph(hue), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -472,9 +493,11 @@ private fun ItemGroup.title(): String = stringResource(
         ItemGroup.BREAD -> R.string.receipts_group_bread
         ItemGroup.FRUIT_VEG -> R.string.receipts_group_fruit_veg
         ItemGroup.STAPLES -> R.string.receipts_group_staples
+        ItemGroup.FROZEN -> R.string.receipts_group_frozen
         ItemGroup.DRINKS -> R.string.receipts_group_drinks
         ItemGroup.SWEETS -> R.string.receipts_group_sweets
         ItemGroup.HOUSEHOLD -> R.string.receipts_group_household
+        ItemGroup.CARE -> R.string.receipts_group_care
         ItemGroup.OTHER -> R.string.receipts_group_other
     },
 )

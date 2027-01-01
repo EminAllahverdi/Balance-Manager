@@ -4,6 +4,14 @@
 # release on GitHub, which is where the app reads them before an update. Cibim Dev shows the top release's lines.
 # Write for the person using the app, plainly, one change per line.
 
+## 1.13.0
+new | Groceries has two more groups, Frozen and ready food and Personal care | Ərzaq hesabatında iki yeni qrup var: Dondurulmuş və hazır yeməklər, Şəxsi qulluq
+better | Far fewer grocery items fall under Other, in receipts you already added too | Daha az məhsul Digər qrupuna düşür, əvvəl əlavə etdiyiniz çeklərdə də
+better | In History's ring, The rest and No shop can be tapped too, to see what's in them | Tarixçədəki dairədə Qalanı və Mağazasız hissələrinə də toxunub içində nə olduğunu görmək olur
+better | Recurring and Planned payments have one button to add, at the bottom | Müntəzəm və Planlı ödənişlərdə əlavə etmək üçün aşağıda bir düymə var
+fixed | Closing + asks about discarding only when you've typed or changed something | + pəncərəsini bağlayanda sual yalnız nəsə yazmısınızsa və ya dəyişmisinizsə verilir
+fixed | In the tours, the highlight opens right on its button | Turlarda işıqlandırma birbaşa öz düyməsinin üstündə açılır
+
 ## 1.12.0
 new | A bank payment cancelled after you added it asks once whether to delete the entry, with Undo | Əlavə etdiyiniz bank ödənişi sonradan ləğv olunsa, əməliyyatı silmək istəyib-istəmədiyiniz bir dəfə soruşulur, geri qaytarmaq da olur
 better | Adding an entry: Done takes what you typed, like a sub-category or a note, and only Add saves the entry | Əməliyyat əlavə edəndə «Hazırdır» yazdığınızı (alt kateqoriya, qeyd və s.) götürür, əməliyyatı isə yalnız «Əlavə et» yadda saxlayır

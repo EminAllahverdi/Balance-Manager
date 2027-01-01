@@ -8,28 +8,6 @@ Work still to be done on Cibim. What has shipped is in [`whats-new.txt`](../app/
 
 ## To do
 
-### Grocery items land in the right group
-
-*Asked for on 2027-01-02. A fix. No design needed, unless items can be moved by hand (see below).*
-
-**Asked for:** the Groceries report should show what the money really went on. Now most items fall under Other.
-
-**Now:** `groupOf` in `core/model/.../Receipts.kt` looks for a short list of words in an item's name.
-
-- The list is too short. Of 77 ordinary product names tried, picked to look for gaps, 63 came out as Other: dana əti, göbələk, çiyələk, nar, ketçup, bal, spagetti, qoz, qaymaq, salami and so on.
-- The first group with a match wins, and a word matches the start of a longer one, so some items land in the wrong group: şokolad is under Drinks (`sok`, juice), limonad under Fruit and vegetables (`limon`), diş pastası, which is toothpaste, under Staples (`pasta`), and bezelye, peas, under Household (`bez`).
-- An item's group is saved with the receipt, so better words alone wouldn't change receipts already scanned.
-
-**To do:**
-
-- Add many more words in Azerbaijani, Russian and English, common brands included, since a till often prints only the brand.
-- Let the longest matching word win, whichever group it's in, so şokolad beats sok and limonad beats limon.
-- Work the groups of saved receipts out again after an update, so past months are right too.
-- Look at whether a group is missing, such as sauces, frozen food, personal care or baby things. A new group needs an icon, a colour and both languages. It also changes the accountant snapshot, so update its saved copy, and its guide and format if the section changes.
-- Worth deciding: letting an item be moved to another group by hand, remembered for that product. That part is design first.
-
-**Done when:** the owner's own receipts leave only odd items under Other, and every wrong example above is a test.
-
 ### Add a receipt from a picture of its QR code
 
 *Asked for on 2027-01-02. Design first: the Add a receipt sheet changes.*
@@ -46,43 +24,6 @@ Work still to be done on Cibim. What has shipped is in [`whats-new.txt`](../app/
 - Try a screenshot, a cropped code, a small or tilted one, and a picture with two codes.
 
 **Done when:** a screenshot of a QR code alone brings in the whole receipt without typing anything.
-
-### Closing + asks only when there's something to lose
-
-*Asked for on 2027-01-02. A fix. No design needed.*
-
-**Asked for:** opening and closing + shouldn't ask about discarding when the user has done nothing.
-
-**Now:** `hasUnsaved` in `QuickAddViewModel.kt` compares the typed fields with how they were when + opened. Picking a category fills in its usual shop after that, and the app counts its own shop as typed. So it asks with nothing typed, after:
-
-- opening + from a category on the widget and closing it,
-- picking a category that has a usual shop, even after going Back to the grid.
-
-Opening + on its grid and closing it straight away doesn't ask in the code. If that's seen on a phone, there's a second cause to find.
-
-**To do:**
-
-- Never count what the app filled in by itself: shop, sub-category, person, account, or the amount when paying someone back.
-- Count what the user did: typed, or picked something themselves.
-- To settle: whether picking a category and nothing else should ask. Today it does only when the category has a usual shop.
-- Check the same on every way in: +, each widget, the launcher shortcuts, voice, a reminder, a bank payment, and editing an entry.
-
-**Done when:** each way in closes without asking when untouched, still asks after one change, and tests cover both.
-
-### Show me's highlight appears on its control
-
-*Asked for on 2026-12-19. A fix. No design needed.*
-
-**Asked for:** in a tour's Show me, the lit box shouldn't fly in from the top of the screen.
-
-**Now:** `SpotlightOverlay` in `feature/tour/.../Spotlight.kt` animates the box's four sides, and they start at 0 until the control's place is known. So the first box always grows out of the top left corner.
-
-**To do:**
-
-- Put the first box straight on its control, and only fade it in.
-- Keep the glide from one control to the next, when both are on the same screen.
-
-**Done when:** every tour's Show me opens with the box already in place, on a slow start too.
 
 ### The Debts tour's Show me goes inside
 
@@ -116,42 +57,9 @@ Opening + on its grid and closing it straight away doesn't ask in the code. If t
 
 **Done when:** it shows both reports and where a receipt is added, in both languages.
 
-### Recurring and Planned payments use the floating +
-
-*Asked for on 2026-12-19. No design needed: it's the button Loans & debts, Groceries and Categories have. Update their boards once it's built.*
-
-**Asked for:** on both pages, the + at the top goes and the floating button takes its place. On Planned payments the Plan a payment button in the page goes too.
-
-**Now:** both pages have a + in the header, and a wide button in the page while it's empty: Add a payment on Recurring, Plan a payment on Planned (`RecurringScreen.kt`, `PlannedScreen.kt`).
-
-**To do:**
-
-- Use `FloatingAddButton` on both, and take out the header's + and Planned's wide button.
-- Recurring's wide button wasn't mentioned. Take it out as well, so the two pages match.
-- Leave room under the lists, so the button never covers the last row.
-
-**Done when:** each page has one way to add, empty or full, in both languages.
-
-### No shop and The rest can be tapped in History's ring
-
-*Asked for on 2026-12-19. A fix. No design needed.*
-
-**Asked for:** in the ring by shop, tapping No shop or The rest does nothing. They should narrow the list as the other parts do.
-
-**Now:** a part can be tapped only when it has a category or a shop (`narrows` in `SummaryRing`, `HistoryScreen.kt`), and these two have neither. The rest in the ring by category is the same.
-
-**To do:**
-
-- No shop lists the entries without one.
-- The rest lists everything that isn't a part of its own, in both rings, and the ring then splits those up.
-- Show what it's narrowed to, and let Clear undo it.
-
-**Done when:** every part of both rings narrows the list to entries that add up to its figure, with tests.
-
 ### Small things
 
-- Undo is worded two ways in Azerbaijani: Geri al on Accounts, Geri qaytar on To confirm and in +. Pick one.
-- `docs/ios.md` says there are 163 boards. There are 201.
+- Letting a grocery item be moved to another group by hand, remembered for that product. Worth deciding once the new groups have been used for a while. Design first.
 
 ## To see on a real phone
 
@@ -169,7 +77,8 @@ Built, but only tried on the emulator or with made-up text.
 In this order, once the list above is done. The owner set it on 2026-12-19.
 
 1. **Wear OS.** Talk it through before designing anything. It shouldn't be the phone app again: more of a helper to it, or mostly for information.
-2. **The iOS version.** The friend's app is on the App Store now, about 90% the same as this one, with a glass design, AI features on the user's own Claude, ChatGPT or Gemini account, and a few other things. It needs access to its code, which isn't public: ask the owner whether they have it. Then:
+2. **The iOS version.** The friend's app is on the App Store now, about 90% the same as this one, with a glass design, AI features on the user's own Claude, ChatGPT or Gemini account, and a few other things. The owner agreed that it can differ from this one.
+   The goal that matters most is moving someone's data from either app to the other, by export and import. This repo settles how, and the iOS app then follows. Good ideas go both ways too. It needs access to its code, which isn't public: ask the owner whether they have it. Then:
    - see whether anything in it belongs here,
    - find what would stop someone moving from one app to the other, in either direction: the database (version 11 here), the backup's layout, the CSV, and how icons and colours are stored. What has to match is in [`ios.md`](ios.md).
 3. **Google Play.** The last step. The owner needs a developer account first and wants help getting one; signing up, paying and identity checks are theirs to do. Then look at:

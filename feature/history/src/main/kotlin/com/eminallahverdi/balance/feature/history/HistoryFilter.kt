@@ -21,7 +21,7 @@ import java.time.YearMonth
 /**
  * What the list is narrowed to. [month] null means all time. [span] is a stretch of days that isn't a month, like a week or
  * a year Reports opened, and stands in for [month] while it's set. [kind] is set when the list opens on one kind, like
- * transfers.
+ * transfers. [categoryPart] and [shopPart] are parts of the ring that no one category or shop names: the rest, and no shop.
  */
 data class HistoryFilter(
     val month: YearMonth? = YearMonth.now(),
@@ -31,6 +31,8 @@ data class HistoryFilter(
     val categoryId: Long? = null,
     val accountId: Long? = null,
     val kind: TransactionKind? = null,
+    val categoryPart: OtherCategories? = null,
+    val shopPart: ShopPart? = null,
 ) {
     val range: DateRange get() = span ?: month?.let(DateRange::month) ?: DateRange.ALL_TIME
 
@@ -45,7 +47,24 @@ data class HistoryFilter(
             (personId == null || d.person?.id == personId) &&
             (categoryId == null || d.category?.id == categoryId || d.parentCategory?.id == categoryId) &&
             (accountId == null || d.account.id == accountId || d.toAccount?.id == accountId) &&
+            (categoryPart == null || categoryPart.holds(d)) &&
+            (shopPart == null || shopPart.holds(d)) &&
             matchesQuery(d)
+
+    /** Narrowed to another category, or to none: the rest was the rest of what was picked before. */
+    fun withCategory(id: Long?): HistoryFilter = copy(categoryId = id, categoryPart = null)
+
+    /**
+     * A part of the ring tapped: the list narrows to that category, to that shop through the search, or to what no one
+     * name covers. The rest of the rest leaves out what both rings showed.
+     */
+    fun narrowedTo(slice: RingSlice): HistoryFilter = when {
+        slice.categoryId != null -> withCategory(slice.categoryId)
+        slice.shop != null -> copy(query = slice.shop, shopPart = null)
+        slice.otherCategories != null -> copy(categoryPart = slice.otherCategories + categoryPart)
+        slice.shopPart != null -> copy(shopPart = slice.shopPart + shopPart)
+        else -> this
+    }
 
     private fun matchesQuery(d: TransactionDetails): Boolean {
         val q = query.trim().caseKey()
@@ -80,7 +99,7 @@ internal fun initialFilter(month: String?, categoryId: Long?, personId: Long?, k
 
 /** What an empty list says. It only invites a first expense when there's truly nothing yet. */
 internal fun HistoryFilter.emptyMessage(now: YearMonth): UiText = when {
-    query.isNotBlank() || personId != null || categoryId != null || accountId != null -> uiText(R.string.history_nothing_matches)
+    query.isNotBlank() || personId != null || categoryId != null || accountId != null || categoryPart != null || shopPart != null -> uiText(R.string.history_nothing_matches)
     span != null -> uiText(R.string.history_nothing_in, span.label())
     kind == TransactionKind.TRANSFER -> if (month == null) uiText(R.string.history_no_transfers_yet) else uiText(R.string.history_no_transfers_in, month.label())
     month == null -> uiText(R.string.history_nothing_yet_first)
@@ -176,7 +195,7 @@ enum class RingBy { CATEGORY, SHOP }
 /**
  * One part of the summary's ring, biggest first. Tapping one narrows the list to it: [categoryId] for a category, [shop]
  * for a shop's name. A null [name] is either the rest, too small for parts of their own ([isRest]), or the entries with no
- * shop.
+ * shop, and [otherCategories] or [shopPart] says which entries those are.
  */
 data class RingSlice(
     val name: String?,
@@ -186,7 +205,46 @@ data class RingSlice(
     val categoryId: Long? = null,
     val shop: String? = null,
     val isRest: Boolean = false,
+    val otherCategories: OtherCategories? = null,
+    val shopPart: ShopPart? = null,
 )
+
+/**
+ * The spending the ring by category put in The rest: every category but the ones [shown] as parts of their own. With
+ * [subCategories] they're the picked category's sub-categories, and the category itself for what's filed on it.
+ */
+data class OtherCategories(val shown: Set<Long>, val subCategories: Boolean) {
+    fun holds(d: TransactionDetails): Boolean {
+        val id = (if (subCategories) d.category else d.parentCategory ?: d.category)?.id
+        return d.transaction.kind == TransactionKind.EXPENSE && id != null && id !in shown
+    }
+
+    /** The rest of [before], when that was the same split. */
+    operator fun plus(before: OtherCategories?): OtherCategories =
+        if (before?.subCategories == subCategories) copy(shown = shown + before.shown) else this
+}
+
+/** Spending the ring by shop has under no one name. Shops are known by [shopKey], and null stands for no shop. */
+sealed interface ShopPart {
+    fun holds(d: TransactionDetails): Boolean
+
+    /** This within [before]. No shop is what it is, wherever it was tapped. */
+    operator fun plus(before: ShopPart?): ShopPart
+
+    data object None : ShopPart {
+        override fun holds(d: TransactionDetails) = d.transaction.kind == TransactionKind.EXPENSE && d.shopKey == null
+        override fun plus(before: ShopPart?) = this
+    }
+
+    /** Every shop but the ones [shown] as parts of their own. */
+    data class Others(val shown: Set<String?>) : ShopPart {
+        override fun holds(d: TransactionDetails) = d.transaction.kind == TransactionKind.EXPENSE && d.shopKey !in shown
+        override fun plus(before: ShopPart?) = if (before is Others) Others(shown + before.shown) else this
+    }
+}
+
+/** A shop's spellings are one shop. Null when the entry has none. */
+private val TransactionDetails.shopKey: String? get() = merchant?.name?.trim()?.takeIf { it.isNotEmpty() }?.caseKey()
 
 /** Parts a ring shows before the rest go together, as Home's chart does. */
 private const val RING_PARTS = 5
@@ -225,9 +283,11 @@ internal fun List<TransactionDetails>.categoryRing(picked: Category?, all: List<
         val above = all.firstOrNull { it.id == category.parentId } ?: return category.color
         return category.shownColour(above, all.filter { it.parentId == above.id }, palette)
     }
-    return biggestFirst(byCategory).map { (category, amount) ->
+    val parts = biggestFirst(byCategory)
+    val rest = OtherCategories(parts.mapNotNull { it.first?.id }.toSet(), subCategories = parent != null)
+    return parts.map { (category, amount) ->
         if (category == null) {
-            RingSlice(null, restColor, amount, percentOf(amount, total), isRest = true)
+            RingSlice(null, restColor, amount, percentOf(amount, total), isRest = true, otherCategories = rest)
         } else {
             RingSlice(category.name, colourOf(category), amount, percentOf(amount, total), categoryId = category.id)
         }
@@ -246,16 +306,18 @@ internal fun splitsIntoSubCategories(picked: Category?, all: List<Category>): Bo
 internal fun List<TransactionDetails>.shopRing(palette: List<Long>, restColor: Long): List<RingSlice>? {
     val spent = filter { it.transaction.kind == TransactionKind.EXPENSE }
     if (spent.isEmpty()) return null
-    val groups = spent.groupBy { d -> d.merchant?.name?.trim()?.takeIf { it.isNotEmpty() }?.caseKey() }
+    val groups = spent.groupBy { it.shopKey }
     val names = groups.mapValues { (_, rows) -> rows.firstNotNullOfOrNull { it.merchant?.name?.trim() } }
     val byShop = groups.mapValues { (_, rows) -> rows.map { it.transaction.amount }.sum() }
     val total = byShop.values.sumOf { it.minor }
     val colours = palette.filter { it != restColor && it != NO_SHOP_COLOR }
     var next = 0
-    return biggestFirst(byShop.mapKeys { Optional(it.key) }).map { (key, amount) ->
+    val parts = biggestFirst(byShop.mapKeys { Optional(it.key) })
+    val rest = ShopPart.Others(parts.mapNotNull { it.first }.map { it.value }.toSet())
+    return parts.map { (key, amount) ->
         when {
-            key == null -> RingSlice(null, restColor, amount, percentOf(amount, total), isRest = true)
-            key.value == null -> RingSlice(null, NO_SHOP_COLOR, amount, percentOf(amount, total))
+            key == null -> RingSlice(null, restColor, amount, percentOf(amount, total), isRest = true, shopPart = rest)
+            key.value == null -> RingSlice(null, NO_SHOP_COLOR, amount, percentOf(amount, total), shopPart = ShopPart.None)
             else -> {
                 val name = names[key.value]
                 RingSlice(name, colours[next++ % colours.size], amount, percentOf(amount, total), shop = name)

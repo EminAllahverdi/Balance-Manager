@@ -57,9 +57,11 @@
     <string name="receipts_group_bread">Bread and bakery</string>
     <string name="receipts_group_fruit_veg">Fruit and vegetables</string>
     <string name="receipts_group_staples">Staples</string>
+    <string name="receipts_group_frozen">Frozen and ready food</string>
     <string name="receipts_group_drinks">Drinks</string>
     <string name="receipts_group_sweets">Sweets and snacks</string>
     <string name="receipts_group_household">Household</string>
+    <string name="receipts_group_care">Personal care</string>
     <string name="receipts_group_other">Other</string>
     <plurals name="receipts_total_from_receipts">
         <item quantity="one">%2$s from %1$d receipt</item>

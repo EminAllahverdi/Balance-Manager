@@ -18,6 +18,7 @@ import com.eminallahverdi.balance.core.model.Person
 import com.eminallahverdi.balance.core.model.Transaction
 import com.eminallahverdi.balance.core.model.TransactionDetails
 import com.eminallahverdi.balance.core.model.TransactionKind
+import com.eminallahverdi.balance.core.model.sum
 import com.google.common.truth.Truth.assertThat
 import java.time.LocalDate
 import java.time.YearMonth
@@ -281,6 +282,58 @@ class HistoryFilterTest {
         assertThat(ring).hasSize(6)
         assertThat(ring.last().isRest).isTrue()
         assertThat(ring.last().amount).isEqualTo(Money(300))
+    }
+
+    /** Tapping [slice] leaves spending that comes to its figure, and nothing else. */
+    private fun List<TransactionDetails>.narrowedBy(slice: RingSlice, from: HistoryFilter = HistoryFilter()): List<TransactionDetails> {
+        val left = filter(from.narrowedTo(slice)::matches)
+        assertThat(left.map { it.transaction.amount }.sum()).isEqualTo(slice.amount)
+        assertThat(left.map { it.transaction.kind }.distinct()).containsExactly(TransactionKind.EXPENSE)
+        return left
+    }
+
+    @Test fun `every part of the shop ring narrows the list to what it adds up to, the rest and no shop too`() {
+        val rows = (1..13).map { row(100L * it, merchant = Merchant(it.toLong() + 10, "Shop ${'a' + it}")) } +
+            row(1_250, merchant = null) + row(50, merchant = null) + row(9_000, kind = TransactionKind.INCOME, merchant = null)
+        val ring = rows.shopRing(listOf(0xFFAAAAAA), 0xFF8A94A3)!!
+        ring.forEach { rows.narrowedBy(it) }
+        // The rest splits into shops again, and the rest of that leaves out both rings' parts.
+        val first = HistoryFilter().narrowedTo(ring.last())
+        val second = rows.filter(first::matches).shopRing(listOf(0xFFAAAAAA), 0xFF8A94A3)!!
+        assertThat(second.mapNotNull { it.shop }.intersect(ring.mapNotNull { it.shop }.toSet())).isEmpty()
+        assertThat(second.last().isRest).isTrue()
+        second.forEach { rows.narrowedBy(it, from = first) }
+    }
+
+    @Test fun `no shop too small for a part of its own is in the rest`() {
+        val rows = (1..7).map { row(100L * it, merchant = Merchant(it.toLong() + 10, "Shop ${'a' + it}")) } + row(10, merchant = null)
+        val rest = rows.shopRing(listOf(0xFFAAAAAA), 0xFF8A94A3)!!.last()
+        assertThat(rows.narrowedBy(rest).count { it.merchant == null }).isEqualTo(1)
+    }
+
+    @Test fun `every part of the category ring narrows the list to what it adds up to, among sub-categories too`() {
+        val tops = (1..8L).map { Category(100 + it, "Top $it", CategoryType.EXPENSE, icon = "star", color = 0) }
+        val rows = tops.map { row(100 * it.id, category = it, parent = null) } + row(9_000, kind = TransactionKind.INCOME, category = null, parent = null)
+        val ring = rows.categoryRing(null, tops, listOf(0xFFAAAAAA), 0xFF8A94A3)!!
+        assertThat(ring.last().isRest).isTrue()
+        ring.forEach { rows.narrowedBy(it) }
+
+        val subs = (1..8L).map { Category(200 + it, "Sub $it", CategoryType.EXPENSE, parentId = transport.id, icon = "star", color = 0) }
+        val filed = subs.map { row(100 * it.id, category = it) } + row(30_000, category = transport, parent = null)
+        val inTransport = HistoryFilter(categoryId = transport.id)
+        val split = filed.categoryRing(transport, subs + transport, listOf(0xFFAAAAAA), 0xFF8A94A3)!!
+        assertThat(split.first().name).isEqualTo("Transport")
+        split.drop(1).forEach { filed.narrowedBy(it, from = inTransport) }
+        assertThat(inTransport.narrowedTo(split.last()).categoryId).isEqualTo(transport.id)
+    }
+
+    @Test fun `picking a category takes the rest off, and Clear takes off both`() {
+        val now = YearMonth.now()
+        val rest = HistoryFilter(categoryPart = OtherCategories(setOf(1, 2), subCategories = false), shopPart = ShopPart.None)
+        assertThat(rest.canClear(now)).isTrue()
+        assertThat(rest.cleared(now)).isEqualTo(HistoryFilter())
+        assertThat(rest.withCategory(3).categoryPart).isNull()
+        assertThat(rest.withCategory(null).shopPart).isEqualTo(ShopPart.None)
     }
 
     @Test fun `all time asked for as days is all time, not a span`() {

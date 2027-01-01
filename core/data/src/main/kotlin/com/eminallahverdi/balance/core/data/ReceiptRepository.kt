@@ -7,7 +7,6 @@ import com.eminallahverdi.balance.core.database.dao.ReceiptDao
 import com.eminallahverdi.balance.core.database.entity.ReceiptEntity
 import com.eminallahverdi.balance.core.database.entity.ReceiptItemEntity
 import com.eminallahverdi.balance.core.database.entity.ReceiptWithItems
-import com.eminallahverdi.balance.core.model.ItemGroup
 import com.eminallahverdi.balance.core.model.Money
 import com.eminallahverdi.balance.core.model.Receipt
 import com.eminallahverdi.balance.core.model.ReceiptItem
@@ -102,7 +101,6 @@ private fun ReceiptWithItems.toModel() = Receipt(
     date = LocalDate.ofEpochDay(receipt.date),
     total = Money(receipt.totalMinor),
     fiscalId = receipt.fiscalId,
-    items = items.sortedBy { it.position }.map {
-        ReceiptItem(it.name, it.quantityMilli, Money(it.priceMinor), Money(it.totalMinor), runCatching { ItemGroup.valueOf(it.group) }.getOrDefault(ItemGroup.OTHER))
-    },
+    // The group is worked out from the name each time, not read back: an update that knows more words puts past months right too.
+    items = items.sortedBy { it.position }.map { ReceiptItem(it.name, it.quantityMilli, Money(it.priceMinor), Money(it.totalMinor)) },
 )

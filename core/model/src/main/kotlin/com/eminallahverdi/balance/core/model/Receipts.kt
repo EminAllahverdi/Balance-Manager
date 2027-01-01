@@ -28,45 +28,11 @@ data class ReceiptItem(
     val key: String get() = itemKey(name)
 }
 
-/** Where a grocery item belongs, for a report to say what the money went on. */
-enum class ItemGroup(val label: String) {
-    DAIRY("Dairy and eggs"),
-    MEAT_FISH("Meat and fish"),
-    BREAD("Bread and bakery"),
-    FRUIT_VEG("Fruit and vegetables"),
-    STAPLES("Staples"),
-    DRINKS("Drinks"),
-    SWEETS("Sweets and snacks"),
-    HOUSEHOLD("Household"),
-    OTHER("Other"),
-}
-
-/**
- * Words that give an item away, in Azerbaijani, Russian and English, written without Azerbaijani letters because names
- * are folded before they're matched. A word matches the start of a word on the receipt, so süd finds Südlü.
- */
-private val GROUP_WORDS: List<Pair<ItemGroup, List<String>>> = listOf(
-    ItemGroup.DAIRY to listOf("sud", "qatiq", "pendir", "kere", "kefir", "ayran", "yogurt", "smetan", "xama", "kesmik", "yumurta", "молок", "сыр", "кефир", "творог", "сметан", "яйц", "milk", "cheese", "yoghurt", "butter", "egg"),
-    ItemGroup.MEAT_FISH to listOf("et ", "toyuq", "mal eti", "qoyun", "kolbasa", "sosiska", "sosis", "baliq", "qiyme", "kotlet", "мяс", "курин", "колбас", "сосиск", "рыб", "фарш", "chicken", "beef", "lamb", "fish", "sausage", "ham"),
-    ItemGroup.BREAD to listOf("corek", "lavas", "bulka", "baton", "tendir", "xamir", "хлеб", "батон", "лаваш", "bread", "bun", "croissant"),
-    ItemGroup.FRUIT_VEG to listOf("alma", "armud", "banan", "pomidor", "xiyar", "kartof", "sogan", "limon", "portagal", "mandarin", "kelem", "yerkoku", "goyerti", "badimcan", "biber", "uzum", "qarpiz", "yemis", "sarimsaq", "яблок", "банан", "помидор", "огур", "картоф", "лук", "лимон", "apple", "banana", "tomato", "cucumber", "potato", "onion", "lemon", "orange"),
-    ItemGroup.STAPLES to listOf("duyu", "makaron", "un ", "seker", "duz", "yag", "cay", "qehve", "mercimek", "noxud", "lobya", "grecka", "qarabasaq", "рис", "макарон", "мук", "сахар", "соль", "масло", "чай", "кофе", "гречк", "rice", "pasta", "flour", "sugar", "salt", "oil", "tea", "coffee"),
-    ItemGroup.DRINKS to listOf("su ", "sirab", "badamli", "qax", "cola", "kola", "fanta", "sprite", "pepsi", "sok", "sire", "nektar", "pive", "limonad", "вода", "сок", "пиво", "лимонад", "water", "juice", "beer", "soda"),
-    ItemGroup.SWEETS to listOf("sokolad", "konfet", "pecenye", "peceniye", "tort", "dondurma", "cips", "vafli", "kek", "шоколад", "конфет", "печень", "торт", "морожен", "чипс", "chocolate", "candy", "cookie", "biscuit", "cake", "ice cream", "chips"),
-    ItemGroup.HOUSEHOLD to listOf("kagiz", "salfet", "sabun", "sampun", "yuyucu", "ariel", "persil", "fairy", "domestos", "tualet", "bez", "paket", "бумаг", "салфет", "мыло", "шампун", "порош", "paper", "napkin", "soap", "shampoo", "detergent", "bag"),
-)
-
 /** Folds ə to e, ş to s and the like, so a till that drops the letters still matches. */
 private fun fold(text: String): String = Normalizer.normalize(
     text.lowercase(Locale.ROOT).replace('ə', 'e').replace('ı', 'i'),
     Normalizer.Form.NFD,
 ).replace(Regex("""\p{Mn}+"""), "")
-
-fun groupOf(name: String): ItemGroup {
-    // Spaces around the name let a word like "et " match whole, not inside "paket".
-    val text = " " + readFold(name).replace(Regex("""[^\p{L}]+"""), " ").trim() + " "
-    return GROUP_WORDS.firstOrNull { (_, words) -> words.any { word -> text.contains(" ${readFold(word)}") } }?.first ?: ItemGroup.OTHER
-}
 
 /** "Süd Atena 3.2% 1L" and "SUD ATENA 3,2% 1 L" are both "sud atena": sizes, percentages and codes don't count. */
 fun itemKey(name: String): String =
@@ -389,4 +355,4 @@ fun fiscalIdFrom(scanned: String): String? {
 }
 
 /** Text recognition mixes up q and g on receipts, so Toyuq can come back as Toyug: names are compared with both as g. */
-private fun readFold(text: String): String = fold(text).replace('q', 'g')
+internal fun readFold(text: String): String = fold(text).replace('q', 'g')

@@ -1,10 +1,21 @@
 package com.eminallahverdi.balance.feature.transaction
 
+import com.eminallahverdi.balance.core.data.Suggestion
+import com.eminallahverdi.balance.core.model.Account
+import com.eminallahverdi.balance.core.model.AccountType
 import com.eminallahverdi.balance.core.model.Category
 import com.eminallahverdi.balance.core.model.CategoryType
+import com.eminallahverdi.balance.core.model.Debt
+import com.eminallahverdi.balance.core.model.DebtBalance
+import com.eminallahverdi.balance.core.model.DebtDirection
 import com.eminallahverdi.balance.core.model.DebtType
 import com.eminallahverdi.balance.core.model.Money
+import com.eminallahverdi.balance.core.model.OwedTo
+import com.eminallahverdi.balance.core.model.Person
+import com.eminallahverdi.balance.core.model.Transaction
+import com.eminallahverdi.balance.core.model.TransactionKind
 import com.google.common.truth.Truth.assertThat
+import java.time.LocalDate
 import org.junit.Test
 
 /** Whether closing quick add asks first, and the sub-category named while adding. */
@@ -29,6 +40,67 @@ class QuickAddTypedTest {
         val filled = opened.copy(amountText = "9.10").let { it.copy(typedAtStart = it.typed) }
         assertThat(filled.copy(amountText = "5").hasUnsaved).isTrue()
         assertThat(filled.copy(amountText = "9.10").hasUnsaved).isFalse()
+    }
+
+    /** What the category was last used with, filled in by the app once it's picked. */
+    private val usual = Suggestion(subCategoryId = 2, merchantName = "Cafe", personId = 1, accountId = 1, recentMerchants = listOf("Cafe"))
+    private val fromGrid = QuickAddUiState(
+        loading = false,
+        allCategories = listOf(food, lunch, health),
+        people = listOf(Person(1, "Leyla", 0), Person(2, "Murad", 0)),
+        accounts = listOf(Account(1, "Card", AccountType.DEBIT_CARD, icon = "credit_card", color = 0), Account(2, "Cash", AccountType.CASH, icon = "payments", color = 0)),
+        personId = 2,
+        accountId = 2,
+    ).let { it.copy(typedAtStart = it.typed) }
+    private val picked = fromGrid.copy(categoryId = 1, step = QuickAddStep.ENTRY, pickedFromGrid = true).byApp { withSuggestion(usual) }
+
+    @Test fun `picking a category asks nothing, though the app filled in its usual shop, person and account`() {
+        assertThat(picked.merchant).isEqualTo("Cafe")
+        assertThat(picked.personId).isEqualTo(1)
+        assertThat(picked.subCategoryId).isEqualTo(2)
+        assertThat(picked.hasUnsaved).isFalse()
+        assertThat(picked.afterBack()!!.hasUnsaved).isFalse()
+    }
+
+    @Test fun `one change after the app filled it in asks`() {
+        assertThat(picked.copy(amountText = "4").hasUnsaved).isTrue()
+        assertThat(picked.copy(merchant = "").hasUnsaved).isTrue()
+        assertThat(picked.copy(personId = 2).hasUnsaved).isTrue()
+        assertThat(picked.withAccount(2).hasUnsaved).isTrue()
+        assertThat(picked.copy(date = picked.date.minusDays(1)).hasUnsaved).isTrue()
+        assertThat(picked.withSubCategory(null).hasUnsaved).isTrue()
+    }
+
+    @Test fun `what was typed still counts after another category is picked`() {
+        val other = picked.copy(amountText = "4", categoryId = 3).byApp { withSuggestion(Suggestion(null, "Pharmacy", 2, 2, emptyList())) }
+        assertThat(other.merchant).isEqualTo("Pharmacy")
+        assertThat(other.hasUnsaved).isTrue()
+        assertThat(other.copy(amountText = "").hasUnsaved).isFalse()
+    }
+
+    /** Someone owed 20, with nothing paid back yet. */
+    private val owed = OwedTo("Kamal", DebtDirection.I_OWE, listOf(DebtBalance(Debt(1, "Kamal", DebtDirection.I_OWE, Money(2_000), date = LocalDate.of(2026, 12, 1)), paid = Money.ZERO)))
+
+    @Test fun `paying someone back fills in what's left, which is nothing to lose`() {
+        val debts = fromGrid.byApp { withKind(TransactionKind.DEBT) }
+        val paying = debts.byApp { payingBack(owed) }
+        assertThat(paying.amountText).isEqualTo("20")
+        assertThat(paying.hasUnsaved).isFalse()
+        assertThat(paying.copy(amountText = "5").hasUnsaved).isTrue()
+        assertThat(paying.afterBack()!!.hasUnsaved).isFalse()
+    }
+
+    @Test fun `switching tabs and picking a kind of debt is nothing to lose, a name is`() {
+        val lent = fromGrid.byApp { withKind(TransactionKind.DEBT) }.byApp { withDebt(DebtType.LENT) }
+        assertThat(lent.hasUnsaved).isFalse()
+        assertThat(lent.copy(debt = lent.debt!!.copy(who = "Kamal")).hasUnsaved).isTrue()
+    }
+
+    @Test fun `a new category on an entry being changed is a change`() {
+        val entry = Transaction(7, TransactionKind.EXPENSE, Money(440), LocalDate.of(2026, 12, 1), accountId = 1, categoryId = 1)
+        val changing = fromGrid.copy(editing = entry, categoryId = 1).let { it.copy(typedAtStart = it.typed) }
+        assertThat(changing.hasUnsaved).isFalse()
+        assertThat(changing.copy(categoryId = 3).hasUnsaved).isTrue()
     }
 
     @Test fun `once saved it never asks`() {

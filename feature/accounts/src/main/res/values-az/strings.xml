@@ -49,7 +49,7 @@
     <string name="accounts_make_default">%1$s əsas hesab olsun</string>
     <string name="accounts_is_default">%1$s əsas hesabdır</string>
     <string name="accounts_new_expenses_start">Yeni xərclər %1$s hesabından başlayır</string>
-    <string name="accounts_undo">Geri al</string>
+    <string name="accounts_undo">Geri qaytar</string>
     <string name="accounts_restore">Bərpa et</string>
     <string name="accounts_delete">Sil</string>
     <string name="accounts_back">Geri</string>

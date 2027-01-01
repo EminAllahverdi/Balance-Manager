@@ -110,7 +110,7 @@ fun HistoryRoute(onOpen: (Long) -> Unit, onBack: (() -> Unit)? = null, viewModel
             query = it
             viewModel.setQuery(it)
         }
-        Filters(state, onOpen = { sheet = it }, onClear = viewModel::clearFilters)
+        Filters(state, onOpen = { sheet = it }, onClearShops = viewModel::clearShopPart, onClear = viewModel::clearFilters)
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp + bottomInset),
@@ -228,9 +228,28 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
     }
 }
 
-/** The filters as chips. While any is narrowed, Clear comes first, in reach before the row scrolls. */
+/** What the category chip and the summary call what's picked: a category, the rest of them, or the rest of one's sub-categories. */
 @Composable
-private fun Filters(state: HistoryUiState, onOpen: (FilterSheet) -> Unit, onClear: () -> Unit) {
+private fun HistoryUiState.categoryLabel(): String? = when {
+    filter.categoryPart == null -> categoryName
+    categoryName == null -> stringResource(R.string.history_other_categories)
+    else -> "$categoryName · ${stringResource(R.string.history_the_rest)}"
+}
+
+/** No shop, or the shops too small for parts of their own, once the ring narrowed the list to them. */
+@Composable
+private fun HistoryFilter.shopLabel(): String? = when (shopPart) {
+    null -> null
+    ShopPart.None -> stringResource(R.string.history_no_shop)
+    is ShopPart.Others -> stringResource(R.string.history_other_shops)
+}
+
+/**
+ * The filters as chips. While any is narrowed, Clear comes first, in reach before the row scrolls. Shops are narrowed by
+ * the search or the ring, so they have a chip only while the ring has narrowed to some, and tapping it takes that off.
+ */
+@Composable
+private fun Filters(state: HistoryUiState, onOpen: (FilterSheet) -> Unit, onClearShops: () -> Unit, onClear: () -> Unit) {
     val filter = state.filter
     val person = state.people.firstOrNull { it.id == filter.personId }
     Row(
@@ -257,9 +276,17 @@ private fun Filters(state: HistoryUiState, onOpen: (FilterSheet) -> Unit, onClea
             onClick = { onOpen(FilterSheet.PERSON) },
             leading = person?.let { p -> { PersonDot(p.color) } },
         )
+        filter.shopLabel()?.let { shops ->
+            BtChip(
+                text = shops,
+                selected = true,
+                onClick = onClearShops,
+                trailing = { Icon(Icons.Rounded.Close, stringResource(R.string.history_clear_filters), tint = BtTheme.colors.accentOn, modifier = Modifier.size(16.dp)) },
+            )
+        }
         FilterChip(
-            label = state.categoryName ?: stringResource(R.string.history_category),
-            active = filter.categoryId != null,
+            label = state.categoryLabel() ?: stringResource(R.string.history_category),
+            active = filter.categoryId != null || filter.categoryPart != null,
             onClick = { onOpen(FilterSheet.CATEGORY) },
         )
         FilterChip(
@@ -296,7 +323,8 @@ private fun Summary(state: HistoryUiState, onRingBy: (RingBy) -> Unit, onSlice: 
             else -> pluralStringResource(R.plurals.history_transactions, state.count, state.count)
         },
         state.people.firstOrNull { it.id == filter.personId }?.name,
-        state.categoryName,
+        state.categoryLabel(),
+        filter.shopLabel(),
         state.accounts.firstOrNull { it.id == filter.accountId }?.name,
         filter.periodLabel { DateLabels.monthName(it.atDay(1)) } ?: stringResource(R.string.history_all_time),
     )
@@ -345,12 +373,11 @@ private fun SummaryRing(total: String, ring: List<RingSlice>, onSlice: (RingSlic
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             ring.forEach { slice ->
                 val name = slice.name ?: if (slice.isRest) rest else noShop
-                val narrows = slice.categoryId != null || slice.shop != null
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(BtShapes.sm)
-                        .then(if (narrows) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.history_show_only, name)) { onSlice(slice) } else Modifier)
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.history_show_only, name)) { onSlice(slice) }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
