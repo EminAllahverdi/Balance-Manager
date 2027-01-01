@@ -53,4 +53,9 @@
     <string name="ds_tour_reports">Hesabatlar</string>
     <string name="ds_tour_planned">Müntəzəm və planlı ödənişlər</string>
     <string name="ds_tour_quicker">Daha tez əlavə etməyin yolları</string>
+    <string name="ds_names_add">Əlavə et</string>
+    <string name="ds_names_done">Hazırdır</string>
+    <string name="ds_names_next">Növbəti ad</string>
+    <string name="ds_names_first">Ad</string>
+    <string name="ds_names_remove">%1$s adını çıxar</string>
 </resources>

@@ -86,7 +86,6 @@
     <string name="loans_bill_explained">The whole bill leaves your account. Your share is spending, and what the others send back isn\'t income.</string>
     <string name="loans_amount_paid">Amount paid</string>
     <string name="loans_who_owes_you">Who owes you</string>
-    <string name="loans_names_hint">Leyla, Murad and Kamal</string>
     <string name="loans_merchant">Merchant</string>
     <string name="loans_where_like_araz">Where, like Araz</string>
     <string name="loans_your_share">Your share</string>
@@ -95,8 +94,12 @@
     <string name="loans_save_amount">Save %1$s</string>
     <string name="loans_not_an_amount">That isn\'t an amount.</string>
     <string name="loans_share_not_whole">Your share can\'t be the whole bill. Add it in quick add instead.</string>
-    <string name="loans_share_spending_now">%1$s is spending now, and the others owe you %2$s.</string>
-    <string name="loans_share_leave_empty">Leave it empty if you don\'t know yet. Whatever isn\'t paid back can be marked as yours later.</string>
+    <string name="loans_bill_add_who">The whole bill leaves %1$s. Add who else it was for, one at a time.</string>
+    <plurals name="loans_share_and_who_owes">
+        <item quantity="one">%1$s is your spending; %2$s owes you %3$s.</item>
+        <item quantity="other">%1$s is your spending; %2$s owe you %3$s.</item>
+    </plurals>
+    <string name="loans_share_leave_empty">Your share is left for later. Whatever isn\'t paid back can be marked as yours then.</string>
     <string name="loans_pay_back_named">Pay back %1$s</string>
     <string name="loans_named_paid_back">%1$s paid back</string>
     <string name="loans_as_expense_in">%1$s as an expense in %2$s</string>
@@ -156,6 +159,7 @@
     <string name="loans_from_whom">From whom</string>
     <string name="loans_to_whom">To whom</string>
     <string name="loans_my_share">My share</string>
+    <string name="loans_even">Even</string>
     <string name="loans_even_amount">Even · %1$s</string>
     <string name="loans_later">Later</string>
     <string name="loans_other_amount">Other amount</string>

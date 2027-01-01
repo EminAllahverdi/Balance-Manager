@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Notifications
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -75,12 +77,13 @@ import com.eminallahverdi.balance.core.designsystem.component.BtCard
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtIconButton
 import com.eminallahverdi.balance.core.designsystem.component.BtSwitch
-import com.eminallahverdi.balance.core.designsystem.component.TileWithPerson
+import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.ChoiceSheet
 import com.eminallahverdi.balance.core.designsystem.component.OptionRow
-import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.PersonDot
+import com.eminallahverdi.balance.core.designsystem.component.TileWithPerson
+import com.eminallahverdi.balance.core.designsystem.component.UndoneTile
 import com.eminallahverdi.balance.core.designsystem.component.text
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
 import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
@@ -92,10 +95,11 @@ import kotlinx.coroutines.delay
 
 /**
  * Ready-made entries read from bank notifications. [onEdit] opens one in quick add, and [onDebt] opens it there on the Debt
- * tab, for a bill split with friends, money lent or borrowed, or a payback. Swiping one left skips it.
+ * tab, for a bill split with friends, money lent or borrowed, or a payback. Swiping one left skips it. [onOpenDebts] opens
+ * Loans & debts, for a payment saved as a debt that the bank then cancelled.
  */
 @Composable
-fun ConfirmRoute(onBack: () -> Unit, onEdit: (Long) -> Unit, onDebt: (Long) -> Unit, viewModel: ConfirmViewModel = hiltViewModel()) {
+fun ConfirmRoute(onBack: () -> Unit, onEdit: (Long) -> Unit, onDebt: (Long) -> Unit, onOpenDebts: () -> Unit, viewModel: ConfirmViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val c = BtTheme.colors
     LaunchedEffect(state.skipped) {
@@ -104,7 +108,13 @@ fun ConfirmRoute(onBack: () -> Unit, onEdit: (Long) -> Unit, onDebt: (Long) -> U
             viewModel.forgetSkipped()
         }
     }
-    val firstWaiting = state.rows.firstOrNull { it.isWaiting }?.item?.entry?.id
+    LaunchedEffect(state.deleted) {
+        if (state.deleted != null) {
+            delay(UNDO_MILLIS)
+            viewModel.forgetDeleted()
+        }
+    }
+    val firstWaiting = state.rows.firstOrNull { it.isWaiting && !it.isCancellation }?.item?.entry?.id
     Box(Modifier.fillMaxSize().background(c.bgCanvas).navigationBarsPadding()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -122,7 +132,9 @@ fun ConfirmRoute(onBack: () -> Unit, onEdit: (Long) -> Unit, onDebt: (Long) -> U
                 Text(hint(state), style = BtTheme.type.caption, color = c.textSecondary, modifier = Modifier.padding(horizontal = 4.dp))
             }
             items(state.rows, key = { it.item.entry.id }) { row ->
-                if (row.isWaiting) {
+                if (row.isCancellation) {
+                    CancelledCard(row.item, state.hideAmounts, viewModel, onOpenDebts)
+                } else if (row.isWaiting) {
                     SwipeToSkip(row.item, nudge = state.swipeHint && row.item.entry.id == firstWaiting, onSkip = viewModel::skip) {
                         EntryCard(row, state.hideAmounts, viewModel, onEdit, onDebt)
                     }
@@ -147,7 +159,19 @@ fun ConfirmRoute(onBack: () -> Unit, onEdit: (Long) -> Unit, onDebt: (Long) -> U
         }
         // Undo first: it's about what the user just did. The hint waits until it's gone.
         val skipped = state.skipped
+        val deleted = state.deleted
         when {
+            deleted != null -> {
+                val entry = deleted.item.cancelled?.entry
+                val amount = entry?.transaction?.amount?.takeUnless { state.hideAmounts && entry.transaction.kind != TransactionKind.EXPENSE }?.let(MoneyFormat::format) ?: MoneyFormat.HIDDEN
+                BottomNote(
+                    stringResource(R.string.confirm_deleted_back_up, deleted.item.cancelledName(), entry?.account?.name.orEmpty(), amount),
+                    Icons.Rounded.Delete,
+                    stringResource(R.string.confirm_undo),
+                    viewModel::undoDelete,
+                )
+            }
+            skipped != null && skipped.entry.isCancellation -> BottomNote(stringResource(R.string.confirm_kept, skipped.cancelledName()), Icons.Rounded.Check, stringResource(R.string.confirm_undo), viewModel::undoSkip)
             skipped != null -> BottomNote(
                 stringResource(R.string.confirm_skipped, skipped.guess.merchantName.ifBlank { skipped.entry.merchant.ifBlank { skipped.entry.source } }, MoneyFormat.format(skipped.entry.amount)),
                 Icons.Rounded.SkipNext,
@@ -259,6 +283,73 @@ private fun EntryCard(row: ConfirmRow, hideAmounts: Boolean, vm: ConfirmViewMode
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.CheckCircle, null, tint = c.moneyIncome, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.confirm_added), style = BtTheme.type.caption, color = c.textSecondary)
+                }
+            }
+        }
+    }
+}
+
+/** What a cancelled payment was added as: its shop, or Cash withdrawal. */
+@Composable
+private fun PendingItem.cancelledName(): String {
+    val payment = cancelled?.payment ?: entry
+    if (payment.kind == TransactionKind.TRANSFER) return stringResource(R.string.confirm_cash_withdrawal)
+    return cancelled?.entry?.merchant?.name ?: guess.merchantName.ifBlank { payment.merchant.ifBlank { payment.source } }
+}
+
+/**
+ * A payment that was added, and then cancelled by the bank. It stands in for both notifications, and asks the one thing
+ * left: whether the entry goes too. One saved as a debt may have paybacks by now, so it's taken out on its own page.
+ */
+@Composable
+private fun CancelledCard(item: PendingItem, hideAmounts: Boolean, vm: ConfirmViewModel, onOpenDebts: () -> Unit) {
+    val c = BtTheme.colors
+    val posted = item.entry.postedAt.atZone(ZoneId.systemDefault())
+    val added = item.cancelled?.entry
+    BtCard(bordered = true) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.Notifications, null, tint = c.textMuted, modifier = Modifier.size(16.dp))
+                Text("${item.entry.source} · ${DateLabels.timeOfDay(posted.hour * 60 + posted.minute)}", style = BtTheme.type.caption, color = c.textSecondary, maxLines = 1)
+                Text(
+                    item.entry.merchant,
+                    style = BtTheme.type.caption.copy(fontFamily = FontFamily.Monospace),
+                    color = c.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                UndoneTile()
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.confirm_was_cancelled, item.cancelledName()), style = BtTheme.type.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val savedAt = added?.transaction?.createdAt?.atZone(ZoneId.systemDefault())
+                    Text(
+                        if (savedAt == null) stringResource(R.string.confirm_added_as_debt) else stringResource(R.string.confirm_you_added_it, DateLabels.daysAgo(savedAt.toLocalDate()), DateLabels.timeOfDay(savedAt.hour * 60 + savedAt.minute)),
+                        style = BtTheme.type.caption,
+                        color = c.textSecondary,
+                    )
+                    if (added != null) {
+                        val to = added.toAccount
+                        val where = if (to != null) "${added.account.name} → ${to.name}" else listOfNotNull(added.category?.name, added.account.name).joinToString(" · ")
+                        Text(where, style = BtTheme.type.caption, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                val hidden = hideAmounts && item.cancelled?.payment?.kind != TransactionKind.EXPENSE
+                Text(
+                    if (hidden) MoneyFormat.HIDDEN else MoneyFormat.format(item.entry.amount),
+                    style = BtTheme.type.amountMedium,
+                    color = c.textMuted,
+                    textDecoration = TextDecoration.LineThrough,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BtChip(stringResource(R.string.confirm_keep_it), selected = false, onClick = { vm.keep(item) }, modifier = Modifier.weight(1f))
+                if (added != null) {
+                    CardButton(stringResource(R.string.confirm_delete_entry), Icons.Rounded.Delete, true, { vm.deleteCancelled(item) }, Modifier.weight(1.4f))
+                } else {
+                    CardButton(stringResource(R.string.confirm_open_debts), Icons.Rounded.Handshake, true, onOpenDebts, Modifier.weight(1.4f))
                 }
             }
         }

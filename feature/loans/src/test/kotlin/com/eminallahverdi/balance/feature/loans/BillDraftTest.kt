@@ -11,7 +11,7 @@ import org.junit.Test
 /** Lunch for four at an invented shop, paid on one card. */
 class BillDraftTest {
     private val today = LocalDate.of(2026, 11, 4)
-    private val lunch = BillDraft(totalText = "20", who = "Sam, Alex and Kamal", merchant = " Some Doner ", categoryId = 1, subCategoryId = 11, accountId = 7, date = today)
+    private val lunch = BillDraft(totalText = "20", who = "Sam, Alex and Kamal", share = BillShare.LATER, merchant = " Some Doner ", categoryId = 1, subCategoryId = 11, accountId = 7, date = today)
 
     @Test fun `a bill is owed back by whoever's named, for the whole of it until a share is set`() {
         val bill = lunch.toDebt()!!
@@ -31,8 +31,11 @@ class BillDraftTest {
 
     @Test fun `an even split counts the user too`() {
         assertThat(lunch.evenSplit).isEqualTo(Money(5_00))
-        assertThat(lunch.copy(mineText = "5").owed).isEqualTo(Money(15_00))
+        assertThat(lunch.copy(share = BillShare.EVEN).owed).isEqualTo(Money(15_00))
+        assertThat(lunch.copy(share = BillShare.OTHER, mineText = "5").owed).isEqualTo(Money(15_00))
         assertThat(lunch.copy(who = "").evenSplit).isNull()
+        // It follows who's in.
+        assertThat(lunch.copy(share = BillShare.EVEN, who = "Sam").mine).isEqualTo(Money(10_00))
     }
 
     @Test fun `a bill needs someone to owe it, a category and an account, and a share smaller than the bill`() {
@@ -40,8 +43,8 @@ class BillDraftTest {
         assertThat(lunch.copy(who = " ").canSave).isFalse()
         assertThat(lunch.copy(categoryId = null, subCategoryId = null).canSave).isFalse()
         assertThat(lunch.copy(accountId = null).canSave).isFalse()
-        assertThat(lunch.copy(mineText = "20").canSave).isFalse()
-        assertThat(lunch.copy(mineText = "abc").canSave).isFalse()
+        assertThat(lunch.copy(share = BillShare.OTHER, mineText = "20").canSave).isFalse()
+        assertThat(lunch.copy(share = BillShare.OTHER, mineText = "abc").canSave).isFalse()
         assertThat(lunch.copy(totalText = "").canSave).isFalse()
     }
 

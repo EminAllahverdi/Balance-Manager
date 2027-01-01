@@ -138,6 +138,34 @@ class DebtTest {
         assertThat(evenShare(Money(10_00), others = 0)).isEqualTo(Money(10_00))
     }
 
+    @Test fun `names are joined by a comma or a word for and, in either language and however it's typed`() {
+        for (joined in listOf("Leyla, Murad", "Leyla and Murad", "Leyla və Murad", "Leyla ve Murad", "Leyla VƏ Murad", "Leyla Və Murad", "Leyla vә Murad", "Leyla ilə Murad", "Leyla ile Murad", "Leyla, və Murad", "Leyla & Murad"))
+            assertThat(namesIn(joined)).containsExactly("Leyla", "Murad").inOrder()
+        assertThat(namesIn("Leyla, Murad və Kamal və Aysel")).containsExactly("Leyla", "Murad", "Kamal", "Aysel").inOrder()
+    }
+
+    @Test fun `a joining word left at either end is no name, and one inside a name stays`() {
+        assertThat(namesIn("Leyla və")).containsExactly("Leyla")
+        assertThat(namesIn("və Murad")).containsExactly("Murad")
+        assertThat(namesIn("və")).isEmpty()
+        assertThat(namesIn("Vera, Sevda və Andrey")).containsExactly("Vera", "Sevda", "Andrey").inOrder()
+    }
+
+    @Test fun `a name is taken as soon as a comma or an and ends it`() {
+        assertThat(namesTyped("Leyla")).isEqualTo(NamesTyped(emptyList(), "Leyla"))
+        assertThat(namesTyped("Leyla,")).isEqualTo(NamesTyped(listOf("Leyla"), ""))
+        assertThat(namesTyped("Leyla və ")).isEqualTo(NamesTyped(listOf("Leyla"), ""))
+        assertThat(namesTyped("Leyla ve Mu")).isEqualTo(NamesTyped(listOf("Leyla"), "Mu"))
+        assertThat(namesTyped("Leyla, Murad and Ka")).isEqualTo(NamesTyped(listOf("Leyla", "Murad"), "Ka"))
+        // Not ended yet: it could become Leyla Vera.
+        assertThat(namesTyped("Leyla ve")).isEqualTo(NamesTyped(emptyList(), "Leyla ve"))
+        assertThat(namesTyped("və ")).isEqualTo(NamesTyped(emptyList(), ""))
+    }
+
+    @Test fun `a name added twice is there once, in the spelling it's known by`() {
+        assertThat(withNames(listOf("Leyla"), listOf("LEYLA", "murad"), known = listOf("Murad"))).containsExactly("Leyla", "Murad").inOrder()
+    }
+
     @Test fun `each direction of money reads clearly`() {
         assertThat(borrowed.role(borrowed.opening(5)!!)).isEqualTo(DebtEntryRole.BORROWED_FROM)
         assertThat(borrowed.role(borrowed.repayment(Money(15_00), 5, monthEnd))).isEqualTo(DebtEntryRole.PAID_BACK_TO)

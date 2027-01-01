@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,12 +38,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eminallahverdi.balance.core.common.DateLabels
 import com.eminallahverdi.balance.core.common.MoneyFormat
+import com.eminallahverdi.balance.core.common.joinNames
 import com.eminallahverdi.balance.core.designsystem.component.BtCard
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtIconButton
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.DebtKindStyle
 import com.eminallahverdi.balance.core.designsystem.component.Overline
+import com.eminallahverdi.balance.core.designsystem.component.PickedNameChip
 import com.eminallahverdi.balance.core.designsystem.component.initialOf
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
 import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
@@ -268,19 +271,24 @@ internal fun DebtKindLine(state: QuickAddUiState, vm: QuickAddViewModel) {
 internal fun DebtCaption(state: QuickAddUiState) {
     val debt = state.debt ?: return
     val amount = state.amount
-    val who = debt.who.trim().ifBlank { stringResource(R.string.quickadd_they) }
+    val who = debt.who.trim()
     val account = state.account?.name.orEmpty()
     val text = when (debt.type) {
-        DebtType.LENT -> stringResource(R.string.quickadd_lent_leaves, account) + (amount?.let { " " + stringResource(R.string.quickadd_who_owes_you_amount, who, MoneyFormat.format(it)) }.orEmpty())
+        DebtType.LENT -> stringResource(R.string.quickadd_lent_leaves, account) + amount?.let {
+            val sum = MoneyFormat.format(it)
+            " " + if (who.isEmpty()) stringResource(R.string.quickadd_they_owe_you_amount, sum) else stringResource(R.string.quickadd_who_owes_you_amount, who, sum)
+        }.orEmpty()
         DebtType.BORROWED -> stringResource(R.string.quickadd_borrowed_comes_into, account)
         DebtType.PAID_FOR_ME -> stringResource(R.string.quickadd_paid_for_me_nothing_moves)
         DebtType.PAID_FOR_OTHERS -> {
-            val share = debt.share
+            val share = debt.shareOf(amount)
+            val names = debt.names
             when {
-                amount == null || share == null -> stringResource(R.string.quickadd_bill_leaves, account)
+                amount == null -> stringResource(R.string.quickadd_bill_leaves, account)
                 share >= amount -> stringResource(R.string.quickadd_share_not_whole)
-                share.isZero -> stringResource(R.string.quickadd_bill_leaves_later, account)
-                else -> stringResource(R.string.quickadd_share_spending_now, MoneyFormat.format(share), MoneyFormat.format(amount - share))
+                !debt.splitEvenly -> stringResource(R.string.quickadd_bill_leaves_later, account)
+                names.isEmpty() -> stringResource(R.string.quickadd_bill_add_who, account)
+                else -> pluralStringResource(R.plurals.quickadd_share_and_who_owes, names.size, MoneyFormat.format(share), joinNames(names), MoneyFormat.format(amount - share))
             }
         }
         DebtType.PAID_BACK -> {
@@ -294,21 +302,25 @@ internal fun DebtCaption(state: QuickAddUiState) {
         }
     }
     val warn = debt.type == DebtType.PAID_BACK && amount != null && debt.owed != null && amount > debt.owed.left ||
-        debt.type == DebtType.PAID_FOR_OTHERS && amount != null && (debt.share ?: amount) >= amount
+        debt.type == DebtType.PAID_FOR_OTHERS && amount != null && debt.shareOf(amount) >= amount
     Text(text, style = BtTheme.type.caption, color = if (warn) BtTheme.colors.statusWarning else BtTheme.colors.textSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp))
 }
 
-/** Who it's with: names used before as chips, and the pencil for a new one. A bill can name several. */
+/** Who it's with: names used before as chips, and the pencil for a new one. A bill can name several, added one at a time, each with a ×. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DebtWho(state: QuickAddUiState, vm: QuickAddViewModel) {
     val debt = state.debt ?: return
     val picked = debt.names.map { it.caseKey() }.toSet()
-    val shown = (debt.names + state.knownNames.filterNot { it.caseKey() in picked }).take(WHO_CHIPS)
-    Section(if (debt.type == DebtType.PAID_FOR_OTHERS) stringResource(R.string.quickadd_who_owes_you) else stringResource(R.string.quickadd_who)) {
+    // Everyone on a bill always shows, however many; names used before fill what's left of the row.
+    val shown = debt.names + state.knownNames.filterNot { it.caseKey() in picked }.take((WHO_CHIPS - debt.names.size).coerceAtLeast(0))
+    val bill = debt.type == DebtType.PAID_FOR_OTHERS
+    Section(if (bill) stringResource(R.string.quickadd_who_owes_you) else stringResource(R.string.quickadd_who)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            shown.forEach { name -> BtChip(name, name.caseKey() in picked, { vm.pickName(name) }, outlined = true) }
-            IconChip(Icons.Rounded.Edit, stringResource(R.string.quickadd_type_a_name), selected = state.typing == QuickAddText.NAME) { vm.startTyping(QuickAddText.NAME) }
+            shown.forEach { name ->
+                if (bill && name.caseKey() in picked) PickedNameChip(name) { vm.pickName(name) } else BtChip(name, name.caseKey() in picked, { vm.pickName(name) }, outlined = true)
+            }
+            IconChip(if (bill) Icons.Rounded.PersonAdd else Icons.Rounded.Edit, stringResource(R.string.quickadd_type_a_name), selected = state.typing == QuickAddText.NAME) { vm.startTyping(QuickAddText.NAME) }
         }
     }
 }
@@ -330,7 +342,7 @@ internal fun DebtParts(state: QuickAddUiState, vm: QuickAddViewModel) {
     }
 }
 
-/** A bill's own share: not known yet, or an even split with everyone named, counting the user. */
+/** A bill's own share: an even split with everyone named, counting the user, which follows as people are added; or not known yet. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DebtShare(state: QuickAddUiState, vm: QuickAddViewModel) {
@@ -340,8 +352,9 @@ internal fun DebtShare(state: QuickAddUiState, vm: QuickAddViewModel) {
     val even = amount?.takeIf { others > 0 }?.let { evenShare(it, others) }
     Section(stringResource(R.string.quickadd_your_share)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            BtChip(stringResource(R.string.quickadd_not_yet), debt.share?.isZero == true, { vm.setShare(null) }, outlined = true)
-            if (even != null) BtChip(stringResource(R.string.quickadd_split_by, others + 1, MoneyFormat.format(even)), debt.share == even, { vm.setShare(even) }, outlined = true)
+            val split = even?.let { stringResource(R.string.quickadd_split_by, others + 1, MoneyFormat.format(it)) } ?: stringResource(R.string.quickadd_split_evenly)
+            BtChip(split, debt.splitEvenly, { vm.setSplitEvenly(true) }, outlined = true)
+            BtChip(stringResource(R.string.quickadd_not_yet), !debt.splitEvenly, { vm.setSplitEvenly(false) }, outlined = true)
         }
     }
     Spacer(Modifier.height(2.dp))

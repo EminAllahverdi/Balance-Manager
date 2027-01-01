@@ -53,13 +53,40 @@ class BankAlertTest {
         assertThat(paymentUndoneBy(cancelled, noon, listOf(payment(4, 18_60)))).isNull()
         assertThat(paymentUndoneBy(cancelled, noon, listOf(payment(4, 18_50, card = "9999")))).isNull()
         assertThat(paymentUndoneBy(cancelled, noon, listOf(payment(4, 18_50, merchant = "YASHIL BAZAR")))).isNull()
-        assertThat(paymentUndoneBy(cancelled, noon, listOf(payment(4, 18_50, status = PendingStatus.SKIPPED)))).isNull()
+        // One the user skipped is found only when there's no other, so its money back isn't offered as income.
+        val skipped = payment(4, 18_50, minutes = -1, status = PendingStatus.SKIPPED)
+        assertThat(paymentUndoneBy(cancelled, noon, listOf(skipped))).isEqualTo(skipped)
+        assertThat(paymentUndoneBy(cancelled, noon, listOf(skipped, older))).isEqualTo(older)
+        // A cash machine's place isn't a shop, so it doesn't have to match.
+        val withdrawal = payment(6, 18_50, merchant = "ATM 28 MAY").copy(kind = TransactionKind.TRANSFER)
+        assertThat(paymentUndoneBy(cancelled.copy(kind = TransactionKind.TRANSFER, merchant = "Nağdlaşdırma"), noon, listOf(withdrawal))).isEqualTo(withdrawal)
+        assertThat(paymentUndoneBy(cancelled.copy(merchant = "", cardEnding = "9999"), noon, listOf(withdrawal))).isNull()
+        // One cancelled already isn't cancelled again.
+        assertThat(paymentUndoneBy(cancelled, noon, listOf(first, payment(5, 18_50, minutes = -1).copy(cancels = first.id)))).isNull()
         // A cancellation that names no shop or card still says which amount.
         assertThat(paymentUndoneBy(cancelled.copy(merchant = "", cardEnding = ""), noon, listOf(first))).isEqualTo(first)
-        // One only its sign gives away has to name both.
-        assertThat(paymentUndoneBy(cancelled.copy(merchant = "", undoes = Undoes.BY_SIGN), noon, listOf(first))).isNull()
+        // One only its sign gives away has to name both, unless it comes within minutes: then one will do, but not neither.
+        val bySign = cancelled.copy(undoes = Undoes.BY_SIGN)
+        assertThat(paymentUndoneBy(bySign.copy(merchant = ""), noon, listOf(older))).isNull()
+        assertThat(paymentUndoneBy(bySign.copy(merchant = ""), noon, listOf(first))).isEqualTo(first)
+        assertThat(paymentUndoneBy(bySign.copy(cardEnding = ""), noon, listOf(first))).isEqualTo(first)
+        assertThat(paymentUndoneBy(bySign.copy(merchant = "", cardEnding = ""), noon, listOf(first))).isNull()
+        assertThat(paymentUndoneBy(bySign.copy(merchant = "YASHIL BAZAR"), noon, listOf(first))).isNull()
         assertThat(paymentUndoneBy(cancelled.copy(undoes = Undoes.BY_SIGN), noon, listOf(first))).isEqualTo(first)
         assertThat(paymentUndoneBy(cancelled.copy(undoes = null), noon, listOf(first))).isNull()
+    }
+
+    @Test fun `a cancellation sent before its own payment still finds it, but never a payment tried again`() {
+        val refused = payment(1, 18_50, status = PendingStatus.SKIPPED).copy(cancels = CANCELS_UNKNOWN)
+        assertThat(cancellationOf(payment(2, 18_50, minutes = -1), listOf(refused))).isEqualTo(refused)
+        assertThat(cancellationOf(payment(2, 18_50).copy(postedAt = noon.plusSeconds(2)), listOf(refused))).isEqualTo(refused)
+        // Refused, then paid a few seconds later: that one went through.
+        assertThat(cancellationOf(payment(2, 18_50).copy(postedAt = noon.plusSeconds(8)), listOf(refused))).isNull()
+        // One that has its payment already is done.
+        assertThat(cancellationOf(payment(2, 18_50, minutes = -1), listOf(refused.copy(cancels = 9)))).isNull()
+        assertThat(cancellationOf(payment(2, 18_60, minutes = -1), listOf(refused))).isNull()
+        // Money back that the user already added as income stays theirs.
+        assertThat(cancellationOf(payment(2, 18_50, minutes = -1), listOf(refused.copy(status = PendingStatus.ADDED)))).isNull()
     }
 
     @Test fun `reads a payment with the balance after it`() {

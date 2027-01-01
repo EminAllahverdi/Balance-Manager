@@ -53,4 +53,9 @@
     <string name="ds_tour_reports">Reports</string>
     <string name="ds_tour_planned">Recurring and planned</string>
     <string name="ds_tour_quicker">Quicker ways to add</string>
+    <string name="ds_names_add">Add</string>
+    <string name="ds_names_done">Done</string>
+    <string name="ds_names_next">Next name</string>
+    <string name="ds_names_first">Name</string>
+    <string name="ds_names_remove">Remove %1$s</string>
 </resources>

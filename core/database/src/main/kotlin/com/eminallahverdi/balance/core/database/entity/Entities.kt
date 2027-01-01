@@ -167,6 +167,10 @@ data class PendingEntryEntity(
     @ColumnInfo(name = "card_ending", defaultValue = "") val cardEnding: String = "",
     /** Who it's for, when the owner changed it on To confirm; otherwise the guess decides. */
     @ColumnInfo(name = "person_id") val personId: Long? = null,
+    /** On a notification that says a payment was cancelled: that payment's id here, or 0 while it hasn't been seen. */
+    val cancels: Long? = null,
+    /** Added as a debt, which has no entry with this one's external_id. */
+    @ColumnInfo(name = "saved_as_debt", defaultValue = "0") val savedAsDebt: Boolean = false,
 )
 
 /** The merchant a bank's wording was confirmed as, so BRAVO SUPERMARKET comes back as Bravo. [raw] is lowercase. */

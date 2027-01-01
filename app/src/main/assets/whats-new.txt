@@ -4,10 +4,13 @@
 # release on GitHub, which is where the app reads them before an update. Cibim Dev shows the top release's lines.
 # Write for the person using the app, plainly, one change per line.
 
-## 1.11.1
+## 1.12.0
+new | A bank payment cancelled after you added it asks once whether to delete the entry, with Undo | Əlavə etdiyiniz bank ödənişi sonradan ləğv olunsa, əməliyyatı silmək istəyib-istəmədiyiniz bir dəfə soruşulur, geri qaytarmaq da olur
+better | Adding an entry: Done takes what you typed, like a sub-category or a note, and only Add saves the entry | Əməliyyat əlavə edəndə «Hazırdır» yazdığınızı (alt kateqoriya, qeyd və s.) götürür, əməliyyatı isə yalnız «Əlavə et» yadda saxlayır
+better | I paid for others: add people one at a time, or several at once with a comma or and, and the split follows | Başqaları üçün ödədim: insanları bir-bir və ya vergül və «və» ilə birdən əlavə edin, bölgü özü dəyişir
 better | A receipt's photo is read by its QR code first, so every item comes even when the photo shows only the end of it | Çekin şəkli əvvəlcə QR kodu ilə oxunur: şəkildə yalnız çekin sonu görünsə belə, bütün məhsullar gəlir
 fixed | Receipts with long names or prices over ten manats are read whole | Uzun adlı və ya on manatdan baha məhsulları olan çeklər tam oxunur
-fixed | A payment your bank cancels or declines no longer waits twice: it leaves To confirm by itself | Bankın ləğv etdiyi və ya rədd etdiyi ödəniş daha iki dəfə gözləmir: təsdiq siyahısından özü çıxır
+fixed | A payment your bank cancels or declines, even the same moment, no longer waits twice: both leave To confirm by themselves | Bankın elə həmin anda ləğv və ya rədd etdiyi ödəniş də daha iki dəfə gözləmir: hər ikisi təsdiq siyahısından özü çıxır
 fixed | Cash withdrawals show in + with the other bank payments | Nağdlaşdırma da + daxilində digər bank ödənişləri ilə birlikdə görünür
 fixed | Closing the app brings Home, History and Reports back to how they start | Tətbiqi bağlayıb açanda Əsas, Tarixçə və Hesabat ilkin görünüşünə qayıdır
 

@@ -34,4 +34,12 @@
     <string name="confirm_undo">Geri qaytar</string>
     <string name="confirm_for_whom">Kimin üçün · %1$s</string>
     <string name="confirm_change_who">Kimin üçün olduğunu dəyiş</string>
+    <string name="confirm_was_cancelled">%1$s ləğv edildi</string>
+    <string name="confirm_you_added_it">Əlavə etmisiniz: %1$s, %2$s</string>
+    <string name="confirm_added_as_debt">Borc kimi əlavə etmisiniz</string>
+    <string name="confirm_keep_it">Qalsın</string>
+    <string name="confirm_delete_entry">Əməliyyatı sil</string>
+    <string name="confirm_open_debts">Borcları aç</string>
+    <string name="confirm_deleted_back_up">%1$s silindi. %2$s hesabına %3$s qayıtdı</string>
+    <string name="confirm_kept">%1$s qaldı</string>
 </resources>

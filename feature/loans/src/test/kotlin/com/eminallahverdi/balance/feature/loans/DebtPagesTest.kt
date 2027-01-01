@@ -19,8 +19,8 @@ class DebtPagesTest {
 
     @Test fun `picking names on a bill adds and removes them, whatever their case`() {
         assertThat(toggledName("", "Leyla")).isEqualTo("Leyla")
-        assertThat(toggledName("Leyla", "Murad")).isEqualTo("Leyla, Murad")
-        assertThat(toggledName("Leyla, Murad and Kamal", "murad")).isEqualTo("Leyla, Kamal")
+        assertThat(toggledName("Leyla", "Murad")).isEqualTo("Leyla and Murad")
+        assertThat(toggledName("Leyla, Murad and Kamal", "murad")).isEqualTo("Leyla and Kamal")
         assertThat(toggledName("Leyla", "Leyla")).isEqualTo("")
     }
 

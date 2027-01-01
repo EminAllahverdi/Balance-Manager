@@ -7,6 +7,7 @@ import com.eminallahverdi.balance.core.common.rawText
 import com.eminallahverdi.balance.core.common.uiText
 import com.eminallahverdi.balance.core.data.BankAlertRepository
 import com.eminallahverdi.balance.core.data.CatalogRepository
+import com.eminallahverdi.balance.core.data.DeletedEntry
 import com.eminallahverdi.balance.core.data.PendingItem
 import com.eminallahverdi.balance.core.data.UnreadNotification
 import com.eminallahverdi.balance.core.datastore.InstallPreferences
@@ -39,6 +40,9 @@ data class ConfirmRow(
 ) {
     val isTransfer: Boolean get() = item.entry.kind == TransactionKind.TRANSFER
     val isWaiting: Boolean get() = item.entry.status == PendingStatus.WAITING
+
+    /** The bank took back a payment already added: the card asks about that entry, and there's nothing to add. */
+    val isCancellation: Boolean get() = item.entry.isCancellation
     val canConfirm: Boolean get() = account != null && (if (isTransfer) toAccount != null else category != null)
 
     /** "Groceries · Bravo", "Subscriptions · Apps · Spotify", or just the merchant until it has a category. */
@@ -71,6 +75,8 @@ data class ConfirmUiState(
     val unread: List<UnreadNotification> = emptyList(),
     /** A payment just swiped away, named with Undo for a few seconds. */
     val skipped: PendingItem? = null,
+    /** An entry just deleted because its payment was cancelled, named with Undo for a few seconds. */
+    val deleted: DeletedEntry? = null,
     /** Whether swiping hasn't been shown yet: the top card slides a little, and a line says so until Got it. */
     val swipeHint: Boolean = false,
     /** Everyone a payment can be for, for the sheet the person on a card opens. */
@@ -91,6 +97,7 @@ class ConfirmViewModel @Inject constructor(
 
     private val asking = MutableStateFlow(false)
     private val skipped = MutableStateFlow<PendingItem?>(null)
+    private val deleted = MutableStateFlow<DeletedEntry?>(null)
     private val choosing = MutableStateFlow<Long?>(null)
     private val startOfToday = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
 
@@ -98,8 +105,8 @@ class ConfirmViewModel @Inject constructor(
         alerts.items(startOfToday),
         combine(catalog.categories, catalog.people, catalog.accounts) { c, p, a -> Triple(c, p, a) },
         combine(prefs.preferences, alerts.unread) { settings, unread -> settings to unread },
-        combine(asking, skipped, install.confirmSwipeShown, choosing) { a, s, shown, ch -> Quad(a, s, shown, ch) },
-    ) { items, (categories, people, accounts), (settings, unread), (askingNow, skippedNow, swipeShown, choosingId) ->
+        combine(asking, combine(skipped, deleted) { s, d -> s to d }, install.confirmSwipeShown, choosing) { a, notes, shown, ch -> Quad(a, notes, shown, ch) },
+    ) { items, (categories, people, accounts), (settings, unread), (askingNow, notes, swipeShown, choosingId) ->
         ConfirmUiState(
             loading = false,
             rows = items.map { item ->
@@ -118,8 +125,9 @@ class ConfirmViewModel @Inject constructor(
             askingAutoConfirm = askingNow,
             hideAmounts = settings.hideAmountsInApp,
             unread = unread,
-            skipped = skippedNow,
-            swipeHint = !swipeShown && items.any { it.entry.status == PendingStatus.WAITING },
+            skipped = notes.first,
+            deleted = notes.second,
+            swipeHint = !swipeShown && items.any { it.entry.status == PendingStatus.WAITING && !it.entry.isCancellation },
             people = people.filterNot { it.isArchived },
         ).let { s -> s.copy(choosingFor = s.rows.firstOrNull { it.item.entry.id == choosingId && it.isWaiting }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConfirmUiState())
@@ -128,6 +136,7 @@ class ConfirmViewModel @Inject constructor(
 
     /** Swiped left. Nothing is lost, so it asks nothing, and [undoSkip] brings it back for a few seconds. */
     fun skip(item: PendingItem) {
+        deleted.value = null
         skipped.value = item
         viewModelScope.launch {
             alerts.skip(item.entry.id)
@@ -143,6 +152,27 @@ class ConfirmViewModel @Inject constructor(
 
     /** The Undo has had its time. */
     fun forgetSkipped() { skipped.value = null }
+
+    /** Keep it: the cancellation is done with, and the entry stays as it is. Undo asks again. */
+    fun keep(item: PendingItem) {
+        deleted.value = null
+        skipped.value = item
+        viewModelScope.launch { alerts.skip(item.entry.id) }
+    }
+
+    /** Takes out the entry of a payment the bank cancelled. The card has already asked, so this doesn't, and Undo puts it back. */
+    fun deleteCancelled(item: PendingItem) {
+        skipped.value = null
+        viewModelScope.launch { deleted.value = alerts.deleteCancelled(item) }
+    }
+
+    fun undoDelete() {
+        val gone = deleted.value ?: return
+        deleted.value = null
+        viewModelScope.launch { alerts.restore(gone) }
+    }
+
+    fun forgetDeleted() { deleted.value = null }
 
     /** The person on a card, tapped: who it's for can change without opening it. */
     fun choosePerson(row: ConfirmRow) { choosing.value = row.item.entry.id }

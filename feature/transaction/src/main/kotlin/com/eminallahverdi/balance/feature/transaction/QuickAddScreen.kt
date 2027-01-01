@@ -36,7 +36,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.SubdirectoryArrowRight
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowForward
@@ -48,6 +47,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SubdirectoryArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -89,16 +89,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eminallahverdi.balance.core.common.DateLabels
 import com.eminallahverdi.balance.core.common.MoneyFormat
-import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
-import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
+import com.eminallahverdi.balance.core.designsystem.component.BarButton
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtIconButton
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.ChoiceSheet
+import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.NamesBar
 import com.eminallahverdi.balance.core.designsystem.component.OptionRow
 import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.PersonAvatar
 import com.eminallahverdi.balance.core.designsystem.component.SegmentedToggle
+import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
 import com.eminallahverdi.balance.core.designsystem.component.toColor
 import com.eminallahverdi.balance.core.designsystem.icon.BtIcons
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
@@ -109,7 +111,6 @@ import com.eminallahverdi.balance.core.model.Category
 import com.eminallahverdi.balance.core.model.DebtType
 import com.eminallahverdi.balance.core.model.RecurringPayment
 import com.eminallahverdi.balance.core.model.TransactionKind
-import com.eminallahverdi.balance.core.model.namesIn
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -393,8 +394,12 @@ private fun EntryStep(state: QuickAddUiState, vm: QuickAddViewModel, onOpenCalen
             }
             DateAndNote(state, vm, onOpenCalendar)
         }
-        when (val typing = state.typing) {
-            null -> Keypad(state, vm)
+        val typing = state.typing
+        val debt = state.debt
+        when {
+            typing == null -> Keypad(state, vm)
+            // A bill names several people, so its bar takes them one at a time.
+            typing == QuickAddText.NAME && debt?.type == DebtType.PAID_FOR_OTHERS -> NamesBar(debt.names, state.knownNames, vm::addNames, vm::setNameTyped, vm::stopTyping)
             else -> TextBar(typing, state, vm)
         }
     }
@@ -614,8 +619,9 @@ internal fun IconChip(icon: ImageVector, description: String, selected: Boolean,
 }
 
 /**
- * Sits above the phone's keyboard, which takes the number pad's place. Save is here too, so the last thing typed
- * doesn't need Done and then Save. The keyboard's own Done, or Back, brings the number pad back.
+ * Sits above the phone's keyboard, which takes the number pad's place. Done takes what's typed and brings the number pad
+ * back, as the keyboard's own Done and Back do. It never saves the entry, so a sub-category, a shop or a note can be
+ * added on the way without ending it: that's the pad's Add.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -646,7 +652,7 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
     }
     // Names used before that start like what's typed, so the same person isn't spelt two ways.
     val nameMatches = if (isName) {
-        val typed = namesIn(field.text).lastOrNull().orEmpty()
+        val typed = field.text.trim()
         state.knownNames.filter { typed.isNotBlank() && it.startsWith(typed, ignoreCase = true) && !it.equals(typed, ignoreCase = true) }.take(NAME_MATCHES)
     } else {
         emptyList()
@@ -666,9 +672,7 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
             Row(Modifier.padding(top = 10.dp).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 nameMatches.forEach { name ->
                     BtChip(name, selected = false, onClick = {
-                        // The typed start becomes the name it matched; a bill keeps the names before it.
-                        val before = namesIn(field.text).dropLast(1)
-                        change(TextFieldValue(joinNames(before + name)))
+                        change(TextFieldValue(name))
                         vm.stopTyping()
                     })
                 }
@@ -709,7 +713,7 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
             ) {
                 Icon(when { isMerchant -> Icons.Rounded.Storefront; isName -> Icons.Rounded.Person; isSub -> Icons.Rounded.SubdirectoryArrowRight; else -> Icons.AutoMirrored.Rounded.Notes }, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
                 Box(Modifier.weight(1f)) {
-                    if (field.text.isEmpty()) Text(when { isMerchant -> stringResource(R.string.quickadd_shop_or_service); isSub -> stringResource(R.string.quickadd_sub_category_name); isName -> if (state.debt?.type == DebtType.PAID_FOR_OTHERS) stringResource(R.string.quickadd_names_like) else stringResource(R.string.quickadd_name); else -> stringResource(R.string.quickadd_add_a_note) }, style = BtTheme.type.body, color = c.textMuted, maxLines = 1)
+                    if (field.text.isEmpty()) Text(when { isMerchant -> stringResource(R.string.quickadd_shop_or_service); isSub -> stringResource(R.string.quickadd_sub_category_name); isName -> stringResource(R.string.quickadd_name); else -> stringResource(R.string.quickadd_add_a_note) }, style = BtTheme.type.body, color = c.textMuted, maxLines = 1)
                     BasicTextField(
                         value = field,
                         onValueChange = ::change,
@@ -720,7 +724,7 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
                             capitalization = if (isMerchant || isName || isSub) KeyboardCapitalization.Words else KeyboardCapitalization.Sentences,
                             imeAction = ImeAction.Done,
                         ),
-                        keyboardActions = KeyboardActions(onDone = { if (isSub) vm.addNewSubCategory() else vm.stopTyping() }),
+                        keyboardActions = KeyboardActions(onDone = { vm.stopTyping() }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
                 }
@@ -733,15 +737,7 @@ private fun TextBar(typing: QuickAddText, state: QuickAddUiState, vm: QuickAddVi
                     Spacer(Modifier.width(4.dp))
                 }
             }
-            Row(
-                Modifier.height(44.dp).clip(BtShapes.full).background(if (state.canSave) c.accentFill else c.bgSurfaceHigh)
-                    .clickable(enabled = state.canSave, role = Role.Button, onClick = vm::save).padding(start = 12.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(Icons.Rounded.Check, null, tint = if (state.canSave) c.accentOn else c.textMuted, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.quickadd_save), style = BtTheme.type.bodyStrong, color = if (state.canSave) c.accentOn else c.textMuted)
-            }
+            BarButton(stringResource(R.string.quickadd_done), Icons.Rounded.Check, onClick = vm::stopTyping)
         }
     }
 }
@@ -782,7 +778,8 @@ private fun Keypad(state: QuickAddUiState, vm: QuickAddViewModel) {
                 verticalArrangement = Arrangement.Center,
             ) {
                 Icon(Icons.Rounded.Check, null, tint = if (state.canSave) c.accentOn else c.textMuted, modifier = Modifier.size(28.dp))
-                Text(stringResource(R.string.quickadd_save), style = BtTheme.type.bodyStrong, color = if (state.canSave) c.accentOn else c.textMuted)
+                // Add puts a new entry in; Save keeps the changes to an old one.
+                Text(stringResource(if (state.editing == null) R.string.quickadd_add else R.string.quickadd_save), style = BtTheme.type.bodyStrong, color = if (state.canSave) c.accentOn else c.textMuted, maxLines = 1)
             }
         }
     }

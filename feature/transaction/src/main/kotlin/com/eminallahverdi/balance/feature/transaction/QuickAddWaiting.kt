@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eminallahverdi.balance.core.common.DateLabels
@@ -43,8 +45,9 @@ import com.eminallahverdi.balance.core.data.PendingItem
 import com.eminallahverdi.balance.core.designsystem.component.BtCard
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
-import com.eminallahverdi.balance.core.designsystem.component.TileWithPerson
 import com.eminallahverdi.balance.core.designsystem.component.Overline
+import com.eminallahverdi.balance.core.designsystem.component.TileWithPerson
+import com.eminallahverdi.balance.core.designsystem.component.UndoneTile
 import com.eminallahverdi.balance.core.designsystem.component.text
 import com.eminallahverdi.balance.core.designsystem.theme.BtShapes
 import com.eminallahverdi.balance.core.designsystem.theme.BtTheme
@@ -66,7 +69,14 @@ internal fun WaitingFromBank(state: QuickAddUiState, vm: QuickAddViewModel) {
     val waiting = state.waitingHere
     val skipped = state.skipped
     val added = state.added
-    if (waiting.isEmpty() && skipped == null && added == null) return
+    val deleted = state.deleted
+    if (waiting.isEmpty() && skipped == null && added == null && deleted == null) return
+    LaunchedEffect(deleted) {
+        if (deleted != null) {
+            delay(UNDO_MILLIS)
+            vm.forgetDeleted()
+        }
+    }
     LaunchedEffect(skipped) {
         if (skipped != null) {
             delay(UNDO_MILLIS)
@@ -86,12 +96,19 @@ internal fun WaitingFromBank(state: QuickAddUiState, vm: QuickAddViewModel) {
                 Column {
                     waiting.sortedByDescending { it.entry.postedAt }.take(WAITING_SHOWN).forEachIndexed { i, item ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.borderDefault))
-                        key(item.entry.id) { SwipeToSkip(item, vm) { WaitingRow(item, state, vm) } }
+                        key(item.entry.id) { SwipeToSkip(item, vm) { if (item.entry.isCancellation) CancelledRow(item, state, vm) else WaitingRow(item, state, vm) } }
                     }
                 }
             }
         }
-        if (skipped != null) SkippedNote(skipped, vm::undoSkip)
+        if (skipped != null) {
+            UndoNote(stringResource(if (skipped.entry.isCancellation) R.string.quickadd_kept else R.string.quickadd_skipped, skipped.title()), vm::undoSkip)
+        }
+        if (deleted != null) {
+            val entry = deleted.item.cancelled?.entry
+            val amount = entry?.transaction?.amount?.takeUnless { state.hideAmounts && entry.transaction.kind != TransactionKind.EXPENSE }?.let(MoneyFormat::format) ?: MoneyFormat.HIDDEN
+            UndoNote(stringResource(R.string.quickadd_deleted_back_up, deleted.item.title(), entry?.account?.name.orEmpty(), amount), vm::undoDelete)
+        }
         if (added != null) AddedNote(added, state.hideAmounts)
         if (waiting.isNotEmpty()) {
             Text(stringResource(R.string.quickadd_tap_to_check_or_add), style = BtTheme.type.caption, color = c.textMuted, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
@@ -107,13 +124,14 @@ private const val SKIP_THRESHOLD = 0.4f
 
 /**
  * A bank payment swiped left is skipped, as To confirm's Skip does. It moves no money, so it goes without a question,
- * and Undo brings it back for a few seconds. A widget's + opens this same sheet, so it works from there too.
+ * and Undo brings it back for a few seconds. A widget's + opens this same sheet, so it works from there too. For a payment
+ * cancelled after it was added, a swipe keeps the entry.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeToSkip(item: PendingItem, vm: QuickAddViewModel, content: @Composable () -> Unit) {
     val current by rememberUpdatedState(item)
-    val skipLabel = stringResource(R.string.quickadd_skip)
+    val skipLabel = stringResource(if (item.entry.isCancellation) R.string.quickadd_keep_it else R.string.quickadd_skip)
     val swipe = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) vm.skipPending(current)
@@ -147,13 +165,12 @@ private fun SkipBehind(label: String) {
     }
 }
 
-/** "Skipped Bravo" with Undo, under the list, for a few seconds after a swipe. */
+/** "Skipped Bravo" with Undo, under the list, for a few seconds after a swipe or a cancelled payment's Delete. */
 @Composable
-private fun SkippedNote(item: PendingItem, onUndo: () -> Unit) {
+private fun UndoNote(text: String, onUndo: () -> Unit) {
     val c = BtTheme.colors
-    val name = item.title()
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.quickadd_skipped, name), style = BtTheme.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        Text(text, style = BtTheme.type.caption, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
         Text(
             stringResource(R.string.quickadd_undo),
             style = BtTheme.type.label,
@@ -180,18 +197,45 @@ private fun AddedNote(item: PendingItem, hideAmounts: Boolean) {
     }
 }
 
-private val PendingItem.isWithdrawal: Boolean get() = entry.kind == TransactionKind.TRANSFER
+private val PendingItem.isWithdrawal: Boolean get() = (cancelled?.payment ?: entry).kind == TransactionKind.TRANSFER
 
 /** The shop, or Cash withdrawal: a cash machine's place isn't one. */
 @Composable
 private fun PendingItem.title(): String =
-    if (isWithdrawal) stringResource(R.string.quickadd_cash_withdrawal) else guess.merchantName.ifBlank { entry.merchant.ifBlank { entry.source } }
+    if (isWithdrawal) stringResource(R.string.quickadd_cash_withdrawal) else cancelled?.entry?.merchant?.name ?: guess.merchantName.ifBlank { entry.merchant.ifBlank { entry.source } }
 
 /** Its amount, a plus before money that came in. With Home's eye closed, only spending shows. */
 private fun PendingItem.amountText(hideAmounts: Boolean): String = when {
     hideAmounts && entry.kind != TransactionKind.EXPENSE -> MoneyFormat.HIDDEN
     entry.kind == TransactionKind.INCOME -> "+" + MoneyFormat.format(entry.amount)
     else -> MoneyFormat.format(entry.amount)
+}
+
+/** A payment added already, and then cancelled by the bank: Delete takes its entry out, and a swipe keeps it. */
+@Composable
+private fun CancelledRow(item: PendingItem, state: QuickAddUiState, vm: QuickAddViewModel) {
+    val c = BtTheme.colors
+    val posted = item.entry.postedAt.atZone(ZoneId.systemDefault())
+    val entry = item.cancelled?.entry
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        UndoneTile()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.title(), style = BtTheme.type.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.quickadd_cancelled_at, DateLabels.timeOfDay(posted.hour * 60 + posted.minute)), style = BtTheme.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(if (entry == null) R.string.quickadd_added_as_debt else R.string.quickadd_already_added), style = BtTheme.type.caption, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val hidden = state.hideAmounts && item.cancelled?.payment?.kind != TransactionKind.EXPENSE
+        Text(if (hidden) MoneyFormat.HIDDEN else MoneyFormat.format(item.entry.amount), style = BtTheme.type.amountSmall, color = c.textMuted, textDecoration = TextDecoration.LineThrough)
+        // One saved as a debt is taken out on To confirm, which opens Loans & debts.
+        if (entry != null) {
+            BtChip(
+                text = stringResource(R.string.quickadd_delete),
+                selected = false,
+                onClick = { vm.deleteCancelled(item) },
+                leading = { Icon(Icons.Rounded.Delete, null, tint = c.accentText, modifier = Modifier.size(16.dp)) },
+            )
+        }
+    }
 }
 
 @Composable

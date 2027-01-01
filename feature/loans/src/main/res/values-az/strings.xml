@@ -86,7 +86,6 @@
     <string name="loans_bill_explained">Bütün məbləğ hesabınızdan çıxır. Sizin payınız xərcdir, başqalarının qaytardığı isə gəlir sayılmır.</string>
     <string name="loans_amount_paid">Ödənilən məbləğ</string>
     <string name="loans_who_owes_you">Kim sizə borcludur</string>
-    <string name="loans_names_hint">Leyla, Murad və Kamal</string>
     <string name="loans_merchant">Mağaza</string>
     <string name="loans_where_like_araz">Harada, məsələn Araz</string>
     <string name="loans_your_share">Sizin payınız</string>
@@ -95,8 +94,12 @@
     <string name="loans_save_amount">Yadda saxla: %1$s</string>
     <string name="loans_not_an_amount">Bu, məbləğ deyil.</string>
     <string name="loans_share_not_whole">Payınız bütün məbləğ ola bilməz. Bunu adi xərc kimi əlavə edin.</string>
-    <string name="loans_share_spending_now">%1$s indi xərc sayılır, qalanlar isə sizə %2$s borcludur.</string>
-    <string name="loans_share_leave_empty">Hələ bilmirsinizsə boş saxlayın. Qaytarılmayan hissəni sonra öz payınız kimi qeyd edə bilərsiniz.</string>
+    <string name="loans_bill_add_who">Bütün məbləğ %1$s hesabından çıxır. Daha kimlər üçün olduğunu bir-bir əlavə edin.</string>
+    <plurals name="loans_share_and_who_owes">
+        <item quantity="one">%1$s sizin xərcinizdir, %2$s sizə %3$s borcludur.</item>
+        <item quantity="other">%1$s sizin xərcinizdir, %2$s sizə %3$s borcludur.</item>
+    </plurals>
+    <string name="loans_share_leave_empty">Payınız sonraya qalır. Qaytarılmayan hissəni o vaxt öz payınız kimi qeyd edə bilərsiniz.</string>
     <string name="loans_pay_back_named">Borcu qaytar: %1$s</string>
     <string name="loans_named_paid_back">%1$s borcu qaytardı</string>
     <string name="loans_as_expense_in">%1$s: %2$s kateqoriyasında xərc</string>
@@ -155,6 +158,7 @@
     <string name="loans_from_whom">Kimdən</string>
     <string name="loans_to_whom">Kimə</string>
     <string name="loans_my_share">Mənim payım</string>
+    <string name="loans_even">Bərabər</string>
     <string name="loans_even_amount">Bərabər · %1$s</string>
     <string name="loans_later">Sonra</string>
     <string name="loans_other_amount">Başqa məbləğ</string>

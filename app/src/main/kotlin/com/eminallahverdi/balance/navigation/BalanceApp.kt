@@ -165,7 +165,7 @@ fun BalanceApp(
             }
             composable<DeleteAccountDestination> { DeleteAccountRoute(onBack = { nav.popBackStack() }, onOpen = onOpenTransaction) }
             composable<LoansDestination> { LoansRoute(onBack = { nav.popBackStack() }, onOpenTransaction = onOpenTransaction) }
-            composable<ConfirmDestination> { ConfirmRoute(onBack = { nav.popBackStack() }, onEdit = onEditPending, onDebt = onDebtPending) }
+            composable<ConfirmDestination> { ConfirmRoute(onBack = { nav.popBackStack() }, onEdit = onEditPending, onDebt = onDebtPending, onOpenDebts = { nav.navigate(LoansDestination) { launchSingleTop = true } }) }
             composable<SettingsDestination> {
                 SettingsRoute(
                     onBack = { nav.popBackStack() },

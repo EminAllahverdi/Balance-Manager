@@ -18,19 +18,60 @@ enum class Undoes {
 /** How long after a payment its cancellation is still matched with it, which is as long as a finished one is remembered. */
 private const val DAYS_TO_UNDO = 30L
 
+/** Money back this soon after a payment is that payment's, even when only the card or only the shop says so. */
+private const val MINUTES_TO_UNDO_AT_ONCE = 10L
+
+/**
+ * A payment stamped this much after its cancellation is still the one cancelled: a bank can send both in one moment. No
+ * longer than that, because a card refused and tried again a few seconds later is a real payment.
+ */
+const val SECONDS_OUT_OF_ORDER = 3L
+
+/** [PendingEntry.cancels] of a cancellation whose payment hasn't been seen. */
+const val CANCELS_UNKNOWN = 0L
+
 /**
  * The payment a cancellation is about: the newest before it of the same amount, from the same card and shop as far as both
- * say. One that only its sign gives away has to name both, because money back of the same amount can also be a friend's.
+ * say. One that only its sign gives away has to name both, because money back of the same amount can also be a friend's,
+ * unless it comes within minutes: then one of the two is enough. A payment cancelled already is never found again, and one
+ * the user skipped only when there's no other.
  */
 fun paymentUndoneBy(alert: BankAlert, postedAt: Instant, entries: List<PendingEntry>): PendingEntry? {
     val undoes = alert.undoes ?: return null
-    fun same(a: String, b: String, equal: (String, String) -> Boolean) = if (a.isBlank() || b.isBlank()) undoes == Undoes.IN_WORDS else equal(a, b)
+    val cancelled = entries.mapNotNull { it.cancels }.toSet()
     return entries.filter { entry ->
-        entry.status != PendingStatus.SKIPPED && entry.kind != TransactionKind.INCOME && entry.amount == alert.amount &&
-            !entry.postedAt.isAfter(postedAt) && entry.postedAt.isAfter(postedAt.minus(DAYS_TO_UNDO, ChronoUnit.DAYS)) &&
-            same(entry.cardEnding, alert.cardEnding) { a, b -> a == b } &&
-            same(entry.merchant, alert.merchant) { a, b -> a.caseKey() == b.caseKey() || sameShop(a, b) }
-    }.maxByOrNull { it.postedAt }
+        entry.cancels == null && entry.id !in cancelled && entry.kind != TransactionKind.INCOME && entry.amount == alert.amount &&
+            !entry.postedAt.isAfter(postedAt.plusSeconds(SECONDS_OUT_OF_ORDER)) && entry.postedAt.isAfter(postedAt.minus(DAYS_TO_UNDO, ChronoUnit.DAYS)) &&
+            samePayment(entry, alert, undoes, atOnce = entry.postedAt.isAfter(postedAt.minus(MINUTES_TO_UNDO_AT_ONCE, ChronoUnit.MINUTES)))
+    }.maxWithOrNull(compareBy({ it.status != PendingStatus.SKIPPED }, { it.postedAt }))
+}
+
+private fun samePayment(entry: PendingEntry, alert: BankAlert, undoes: Undoes, atOnce: Boolean): Boolean {
+    // Null when either side doesn't say.
+    val card = if (entry.cardEnding.isBlank() || alert.cardEnding.isBlank()) null else entry.cardEnding == alert.cardEnding
+    // Where a cash machine stands isn't a shop, and its two notifications word it differently.
+    val unnamed = entry.kind == TransactionKind.TRANSFER || entry.merchant.isBlank() || alert.merchant.isBlank()
+    val shop = if (unnamed) null else entry.merchant.caseKey() == alert.merchant.caseKey() || sameShop(entry.merchant, alert.merchant)
+    return when {
+        card == false || shop == false -> false
+        undoes == Undoes.IN_WORDS -> true
+        atOnce -> card == true || shop == true
+        else -> card == true && shop == true
+    }
+}
+
+/**
+ * The cancellation that came before the notification of its own payment, which can happen when a bank sends both at once.
+ * Only one that hasn't found its payment yet.
+ */
+fun cancellationOf(payment: PendingEntry, entries: List<PendingEntry>): PendingEntry? {
+    if (payment.cancels != null || payment.kind == TransactionKind.INCOME) return null
+    return entries.filter { it.cancels == CANCELS_UNKNOWN && it.status != PendingStatus.ADDED }.sortedBy { it.postedAt }.firstOrNull { cancellation ->
+        // One with words for it was left out at once; money back waits, because it may be something else.
+        val undoes = if (cancellation.status == PendingStatus.SKIPPED) Undoes.IN_WORDS else Undoes.BY_SIGN
+        val alert = BankAlert(cancellation.amount, cancellation.kind, cancellation.merchant, cancellation.cardEnding, undoes)
+        paymentUndoneBy(alert, cancellation.postedAt, listOf(payment)) != null
+    }
 }
 
 enum class PendingStatus { WAITING, ADDED, SKIPPED }
@@ -52,7 +93,14 @@ data class PendingEntry(
     val cardEnding: String = "",
     /** Who it's for, when the owner picked it on To confirm. It wins over the guess. */
     val personId: Long? = null,
-)
+    /** Set on a notification that says a payment was cancelled: the id of that payment, or [CANCELS_UNKNOWN]. */
+    val cancels: Long? = null,
+    /** Added as a debt, so there's no entry of its own to find by [externalId]. */
+    val savedAsDebt: Boolean = false,
+) {
+    /** One thing to decide: what to do with an entry already added, now that the bank took its payment back. */
+    val isCancellation: Boolean get() = cancels != null && cancels != CANCELS_UNKNOWN
+}
 
 /**
  * Reads a notification from any bank, or returns null when it isn't a payment: a login code, an offer, a balance on its own.

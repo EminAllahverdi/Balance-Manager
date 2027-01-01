@@ -123,6 +123,8 @@ internal fun PendingEntryEntity.toModel() = PendingEntry(
     title = title,
     cardEnding = cardEnding,
     personId = personId,
+    cancels = cancels,
+    savedAsDebt = savedAsDebt,
 )
 
 internal fun PlannedPaymentEntity.toModel() = PlannedPayment(

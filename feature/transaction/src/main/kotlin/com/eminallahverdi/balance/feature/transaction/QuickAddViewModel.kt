@@ -3,17 +3,19 @@ package com.eminallahverdi.balance.feature.transaction
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.eminallahverdi.balance.core.common.Language
+import com.eminallahverdi.balance.core.common.joinNames
 import com.eminallahverdi.balance.core.data.BankAlertRepository
 import com.eminallahverdi.balance.core.data.CatalogRepository
 import com.eminallahverdi.balance.core.data.DebtPayment
 import com.eminallahverdi.balance.core.data.DebtRepository
+import com.eminallahverdi.balance.core.data.DeletedEntry
 import com.eminallahverdi.balance.core.data.PendingItem
 import com.eminallahverdi.balance.core.data.RecurringRepository
 import com.eminallahverdi.balance.core.data.Suggestion
 import com.eminallahverdi.balance.core.data.TransactionRepository
 import com.eminallahverdi.balance.core.datastore.UserPreferencesRepository
 import com.eminallahverdi.balance.core.model.Account
+import com.eminallahverdi.balance.core.model.AppEnvironment
 import com.eminallahverdi.balance.core.model.Category
 import com.eminallahverdi.balance.core.model.CategoryType
 import com.eminallahverdi.balance.core.model.Debt
@@ -21,25 +23,26 @@ import com.eminallahverdi.balance.core.model.DebtBalance
 import com.eminallahverdi.balance.core.model.DebtDirection
 import com.eminallahverdi.balance.core.model.DebtType
 import com.eminallahverdi.balance.core.model.Merchant
-import com.eminallahverdi.balance.core.model.AppEnvironment
 import com.eminallahverdi.balance.core.model.Money
 import com.eminallahverdi.balance.core.model.OwedTo
 import com.eminallahverdi.balance.core.model.PendingEntry
 import com.eminallahverdi.balance.core.model.PendingStatus
 import com.eminallahverdi.balance.core.model.Person
 import com.eminallahverdi.balance.core.model.RecurringPayment
-import com.eminallahverdi.balance.core.model.isPaidEarlyBy
 import com.eminallahverdi.balance.core.model.SpokenEntry
 import com.eminallahverdi.balance.core.model.SpokenLanguage
 import com.eminallahverdi.balance.core.model.SpokenNames
 import com.eminallahverdi.balance.core.model.Transaction
 import com.eminallahverdi.balance.core.model.TransactionKind
 import com.eminallahverdi.balance.core.model.caseKey
+import com.eminallahverdi.balance.core.model.evenShare
+import com.eminallahverdi.balance.core.model.isPaidEarlyBy
 import com.eminallahverdi.balance.core.model.monthlyFor
 import com.eminallahverdi.balance.core.model.namesIn
 import com.eminallahverdi.balance.core.model.owedByPerson
 import com.eminallahverdi.balance.core.model.parseBestSpokenEntry
 import com.eminallahverdi.balance.core.model.payBack
+import com.eminallahverdi.balance.core.model.withNames
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -70,17 +73,23 @@ enum class QuickAddText { MERCHANT, NOTE, NAME, SUB_CATEGORY }
 data class NewSubCategory(val parentId: Long, val name: String)
 
 /**
- * What the Debt tab is making. [who] is one name, or several for a bill ("Sam, Alex and Kamal"). [parts]: money lent or
- * borrowed comes back in this many monthly payments. [shareText]: the user's own part of a bill, empty until it's known.
- * [owed] is who's being paid back, or paying back.
+ * What the Debt tab is making. [who] is one name, or several for a bill ("Sam, Alex and Kamal"), and [nameTyped] the next
+ * one while it's being typed. [parts]: money lent or borrowed comes back in this many monthly payments. [splitEvenly]: the
+ * user's own part of a bill is an even one, which follows the amount and who's in; otherwise it's left for later. [owed]
+ * is who's being paid back, or paying back.
  */
-data class QuickDebt(val type: DebtType, val who: String = "", val parts: Int? = null, val shareText: String = "", val owed: OwedTo? = null) {
+data class QuickDebt(val type: DebtType, val who: String = "", val parts: Int? = null, val splitEvenly: Boolean = type == DebtType.PAID_FOR_OTHERS, val owed: OwedTo? = null, val nameTyped: String = "") {
     val names: List<String> get() = namesIn(who)
-    val share: Money? get() = if (shareText.isBlank()) Money.ZERO else Money.parse(shareText)?.takeIf { !it.isNegative }
+
+    /** The user's part of a bill of [total]: nothing until there's an amount and someone to split it with. */
+    fun shareOf(total: Money?): Money = if (splitEvenly && total != null && names.isNotEmpty()) evenShare(total, names.size) else Money.ZERO
+
+    /** A bill's names come one at a time, and [known] ones keep their spelling. */
+    fun plus(added: List<String>, known: List<String>): QuickDebt = copy(who = joinNames(withNames(names, added, known)))
 }
 
-/** What the user types on an entry: the amount, shop, note and a debt's name and share. */
-data class QuickAddTyped(val amountText: String = "", val merchant: String = "", val note: String = "", val who: String = "", val shareText: String = "", val newSub: String = "")
+/** What the user types on an entry: the amount, shop, note and a debt's names. */
+data class QuickAddTyped(val amountText: String = "", val merchant: String = "", val note: String = "", val who: String = "", val nameTyped: String = "", val newSub: String = "")
 
 /** A shop used often, and the category it was last filed under. */
 data class FrequentMerchant(val merchant: Merchant, val category: Category)
@@ -134,6 +143,8 @@ data class QuickAddUiState(
     val debts: List<DebtBalance> = emptyList(),
     /** Ready-made entries from bank notifications, still waiting on To confirm, with what each would be saved as. */
     val waiting: List<PendingItem> = emptyList(),
+    /** An entry just deleted because the bank cancelled its payment, named with Undo for a few seconds. */
+    val deleted: DeletedEntry? = null,
     /** A bank entry just swiped away, with Undo beside its name for a few seconds. */
     val skipped: PendingItem? = null,
     /** A bank entry just added from the list while others still wait, named for a few seconds; the sheet stays open for them. */
@@ -148,7 +159,7 @@ data class QuickAddUiState(
     /** What's in the text bar while a new sub-category is being named. */
     val subTyped: String = "",
 ) {
-    val typed: QuickAddTyped get() = QuickAddTyped(amountText, merchant, note, debt?.who.orEmpty(), debt?.shareText.orEmpty(), newSubName.orEmpty())
+    val typed: QuickAddTyped get() = QuickAddTyped(amountText, merchant, note, debt?.who.orEmpty(), debt?.nameTyped.orEmpty(), newSubName ?: subTyped.trim())
 
     /** The new sub-category's name, while the category it was named under is still the one picked. */
     val newSubName: String? get() = newSub?.takeIf { it.parentId == categoryId }?.name
@@ -175,7 +186,8 @@ data class QuickAddUiState(
         get() = when {
             editing != null || pending != null || payment != null || spoken != null -> emptyList()
             kind == TransactionKind.EXPENSE -> waiting
-            else -> waiting.filter { it.entry.kind == kind }
+            // A payment cancelled after it was added is about spending, even when the bank sends its money back as income.
+            else -> waiting.filter { it.entry.kind == kind && !it.entry.isCancellation }
         }
     val amount: Money? get() = Money.parse(amountText)?.takeIf { it.minor > 0 }
 
@@ -223,7 +235,7 @@ data class QuickAddUiState(
             return when (d.type) {
                 DebtType.LENT, DebtType.BORROWED -> d.who.isNotBlank() && accountId != null
                 DebtType.PAID_FOR_ME -> d.who.isNotBlank() && categoryId != null
-                DebtType.PAID_FOR_OTHERS -> d.who.isNotBlank() && categoryId != null && accountId != null && d.share?.let { it < total } == true
+                DebtType.PAID_FOR_OTHERS -> d.who.isNotBlank() && categoryId != null && accountId != null && d.shareOf(total) < total
                 DebtType.PAID_BACK -> d.owed != null && accountId != null && total <= d.owed.left
             }
         }
@@ -516,7 +528,7 @@ class QuickAddViewModel @Inject constructor(
         val more = _state.value.waitingHere.any { it.entry.id != item.entry.id }
         viewModelScope.launch {
             bankAlerts.confirm(item.entry.id)
-            _state.update { if (more) it.copy(added = item, skipped = null) else it.copy(saved = true) }
+            _state.update { if (more) it.copy(added = item, skipped = null, deleted = null) else it.copy(saved = true) }
         }
     }
 
@@ -527,7 +539,7 @@ class QuickAddViewModel @Inject constructor(
     fun skipPending(item: PendingItem) {
         viewModelScope.launch {
             bankAlerts.skip(item.entry.id)
-            _state.update { it.copy(skipped = item, added = null) }
+            _state.update { it.copy(skipped = item, added = null, deleted = null) }
         }
     }
 
@@ -541,6 +553,24 @@ class QuickAddViewModel @Inject constructor(
 
     /** The Undo note has had its time. */
     fun forgetSkipped() = _state.update { it.copy(skipped = null) }
+
+    /** The entry of a payment the bank cancelled, taken out as To confirm's Delete entry does, with Undo. */
+    fun deleteCancelled(item: PendingItem) {
+        viewModelScope.launch {
+            val gone = bankAlerts.deleteCancelled(item)
+            _state.update { it.copy(deleted = gone, skipped = null, added = null) }
+        }
+    }
+
+    fun undoDelete() {
+        val gone = _state.value.deleted ?: return
+        viewModelScope.launch {
+            bankAlerts.restore(gone)
+            _state.update { it.copy(deleted = null) }
+        }
+    }
+
+    fun forgetDeleted() = _state.update { it.copy(deleted = null) }
 
     /** Back to the Debt tab's first page, as tapping the kind on an entry does. */
     fun showDebtKinds() = _state.update { it.copy(step = QuickAddStep.DEBT, debt = null, categoryId = null, subCategoryId = null, typing = null) }
@@ -557,12 +587,18 @@ class QuickAddViewModel @Inject constructor(
             val rest = if (names.any { it.equals(name, ignoreCase = true) }) names.filterNot { it.equals(name, ignoreCase = true) } else names + name
             joinNames(rest)
         }
-        s.copy(debt = d.copy(who = who), typing = null)
+        // A bill's bar stays open for the next name.
+        s.copy(debt = d.copy(who = who), typing = s.typing.takeIf { d.type == DebtType.PAID_FOR_OTHERS })
     }
+
+    /** One more name on a bill, or several typed at once. */
+    fun addNames(names: List<String>) = _state.update { s -> s.copy(debt = s.debt?.plus(names, s.knownNames)) }
+
+    fun setNameTyped(text: String) = _state.update { s -> s.copy(debt = s.debt?.copy(nameTyped = text)) }
 
     fun setParts(parts: Int?) = _state.update { s -> s.copy(debt = s.debt?.copy(parts = parts)) }
 
-    fun setShare(share: Money?) = _state.update { s -> s.copy(debt = s.debt?.copy(shareText = share?.takeIf { it.minor > 0 }?.toInputText().orEmpty())) }
+    fun setSplitEvenly(even: Boolean) = _state.update { s -> s.copy(debt = s.debt?.copy(splitEvenly = even)) }
 
     fun key(k: Char) = _state.update { s ->
         val t = s.amountText
@@ -609,24 +645,7 @@ class QuickAddViewModel @Inject constructor(
         return true
     }
 
-    /** The name typed in the sub-category bar as this entry's sub-category: one already there by that name, in any case, or a new one made on save. */
-    private fun QuickAddUiState.withTypedSub(): QuickAddUiState {
-        val name = subTyped.trim()
-        val parentId = categoryId
-        val same = subCategories.firstOrNull { it.name.trim().caseKey() == name.caseKey() }
-        return when {
-            name.isEmpty() || parentId == null -> copy(typing = null)
-            same != null -> withSubCategory(same.id).copy(typing = null, subTyped = "")
-            else -> copy(newSub = NewSubCategory(parentId, name), subCategoryId = null, typing = null, subTyped = "")
-        }
-    }
-
     fun selectSubCategory(id: Long?) = _state.update { s -> s.withSubCategory(if (s.subCategoryId == id && s.newSubName == null) null else id) }
-
-    private fun QuickAddUiState.withSubCategory(id: Long?): QuickAddUiState {
-        val override = allCategories.firstOrNull { it.id == id }?.defaultPersonId
-        return copy(subCategoryId = id, newSub = null, personId = override?.takeIf { p -> people.any { it.id == p } } ?: personId)
-    }
 
     /** The + after the sub-categories: the text bar opens to name a new one. */
     fun startNewSubCategory() = _state.update { it.copy(typing = QuickAddText.SUB_CATEGORY, subTyped = "") }
@@ -660,12 +679,13 @@ class QuickAddViewModel @Inject constructor(
     fun setNote(text: String) = _state.update { it.copy(note = text) }
     fun setDate(date: LocalDate) = _state.update { it.copy(date = date) }
     fun startTyping(text: QuickAddText) = _state.update { it.copy(typing = text) }
-    /** The keyboard going away keeps what was typed, as it does for a merchant: a sub-category's name is taken as if Add was tapped. */
-    fun stopTyping() = _state.update { if (it.typing == QuickAddText.SUB_CATEGORY) it.withTypedSub() else it.copy(typing = null) }
 
+    /** Done, or the keyboard going away: what was typed is taken, and the number pad is back. Nothing is saved yet. */
+    fun stopTyping() = _state.update { it.doneTyping() }
+
+    /** The number pad's Add, or Save on an entry being changed: the one thing here that saves. */
     fun save() {
-        // Save tapped while a sub-category's name is being typed takes the name first, as Add would.
-        if (_state.value.typing == QuickAddText.SUB_CATEGORY) _state.update { it.withTypedSub() }
+        _state.update { it.doneTyping() }
         val s = _state.value
         val amount = s.amount ?: return
         if (!s.canSave) return
@@ -752,7 +772,7 @@ class QuickAddViewModel @Inject constructor(
             DebtType.PAID_FOR_OTHERS -> debtRepository.addPaidForOthers(
                 Debt(0, d.who.trim(), DebtDirection.OWED_TO_ME, amount, categoryId = categoryId, note = note.ifBlank { s.merchant.trim() }, date = s.date),
                 s.accountId ?: return,
-                d.share ?: Money.ZERO,
+                d.shareOf(amount),
                 s.merchant.trim().takeIf { it.isNotEmpty() },
                 s.personId,
             )
@@ -877,20 +897,39 @@ internal fun startStep(kind: TransactionKind, categoryId: Long?): QuickAddStep =
 internal fun debtStep(debt: QuickDebt, categoryId: Long?): QuickAddStep =
     if (debt.type.hasCategory && categoryId == null) QuickAddStep.CATEGORY else QuickAddStep.ENTRY
 
+/**
+ * What's being typed, taken: each text is a small step of its own inside the entry, and ending it never saves the entry. A
+ * sub-category's name becomes this entry's sub-category, and a bill's half-typed name one of its people.
+ */
+internal fun QuickAddUiState.doneTyping(): QuickAddUiState = when (typing) {
+    QuickAddText.SUB_CATEGORY -> withTypedSub()
+    QuickAddText.NAME -> copy(debt = debt?.let { d -> if (d.nameTyped.isBlank()) d else d.plus(namesIn(d.nameTyped), knownNames).copy(nameTyped = "") }, typing = null)
+    else -> copy(typing = null)
+}
+
+/** The name typed in the sub-category bar as this entry's sub-category: one already there by that name, in any case, or a new one made on save. */
+internal fun QuickAddUiState.withTypedSub(): QuickAddUiState {
+    val name = subTyped.trim()
+    val parentId = categoryId
+    val same = subCategories.firstOrNull { it.name.trim().caseKey() == name.caseKey() }
+    return when {
+        name.isEmpty() || parentId == null -> copy(typing = null, subTyped = "")
+        same != null -> withSubCategory(same.id).copy(typing = null, subTyped = "")
+        else -> copy(newSub = NewSubCategory(parentId, name), subCategoryId = null, typing = null, subTyped = "")
+    }
+}
+
+internal fun QuickAddUiState.withSubCategory(id: Long?): QuickAddUiState {
+    val override = allCategories.firstOrNull { it.id == id }?.defaultPersonId
+    return copy(subCategoryId = id, newSub = null, personId = override?.takeIf { p -> people.any { it.id == p } } ?: personId)
+}
+
 /** One step back: the keyboard, then the grid, then, on the Debt tab, its first page. Null means there's nowhere left. */
 internal fun QuickAddUiState.afterBack(): QuickAddUiState? = when {
-    typing != null -> copy(typing = null)
+    typing != null -> doneTyping()
     step == QuickAddStep.ENTRY && pickedFromGrid -> copy(step = QuickAddStep.CATEGORY)
     isDebt && step != QuickAddStep.DEBT && editing == null -> copy(step = QuickAddStep.DEBT, debt = null, categoryId = null, subCategoryId = null)
     else -> null
-}
-
-/** "Sam, Alex and Kamal": how names read in a bill's counterparty, and how [namesIn] takes them apart again. */
-internal fun joinNames(names: List<String>): String = when (names.size) {
-    0 -> ""
-    1 -> names.single()
-    // "və" in Azerbaijani, which [namesIn] reads as well.
-    else -> names.dropLast(1).joinToString(", ") + (if (Language.isAzerbaijani) " və " else " and ") + names.last()
 }
 
 /** Who a paid-back share is spending for: whoever its category is usually for, or who the page has picked. */

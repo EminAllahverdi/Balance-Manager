@@ -129,10 +129,32 @@ data class DebtBalance(val debt: Debt, val paid: Money, val mine: Money = Money.
 fun monthlyFor(left: Money, payments: Int): Money? =
     if (payments <= 0 || left.minor <= 0) null else Money((left.minor + payments - 1) / payments)
 
-/** The names in "Sam, Alex and Kamal", for an even split. */
-fun namesIn(who: String): List<String> =
-    // Spaces, not \b: on the JVM ə doesn't count as a letter, so \bvə\b would never match.
-    who.split(Regex(""",|;|&|\s+(?:and|və|ve)\s+""", RegexOption.IGNORE_CASE)).map { it.trim() }.filter { it.isNotEmpty() }
+/**
+ * The words that join two names: and, və or ilə, with the plain e people often type for ə, and the Cyrillic letter that
+ * looks just like it.
+ */
+private const val AND = "(?:and|v[əәe]|il[əәe])"
+
+// Spaces, not \b: on the JVM ə doesn't count as a letter, so \bvə\b would never match.
+private val BETWEEN_NAMES = Regex(""",|;|&|(?:^|\s)$AND(?=\s|$)""", RegexOption.IGNORE_CASE)
+private val NAME_ENDED = Regex(""",|;|&|(?:^|\s)$AND\s""", RegexOption.IGNORE_CASE)
+
+/** The names in "Sam, Alex and Kamal" or "Leyla və Murad", for an even split. A joining word left over at either end is no name. */
+fun namesIn(who: String): List<String> = who.split(BETWEEN_NAMES).map { it.trim() }.filter { it.isNotEmpty() }
+
+/** Names typed into one field: those a comma or an "and" has ended, and the one still being typed. */
+data class NamesTyped(val done: List<String>, val rest: String)
+
+/** "Leyla və Mu" is Leyla, with Mu still to finish. "Leyla və" isn't cut yet, because it could still become a longer word. */
+fun namesTyped(text: String): NamesTyped {
+    val end = NAME_ENDED.findAll(text).lastOrNull() ?: return NamesTyped(emptyList(), text)
+    return NamesTyped(namesIn(text.substring(0, end.range.first)), text.substring(end.range.last + 1).trimStart())
+}
+
+/** [already] with [typed] after them. Someone there isn't added twice, and someone [known] keeps the spelling they have. */
+fun withNames(already: List<String>, typed: List<String>, known: List<String> = emptyList()): List<String> = typed.fold(already) { names, name ->
+    if (names.any { it.caseKey() == name.caseKey() }) names else names + (known.firstOrNull { it.caseKey() == name.caseKey() } ?: name)
+}
 
 /**
  * The user's share when [total] is split evenly between them and [others] people. Each of the others owes the same, and

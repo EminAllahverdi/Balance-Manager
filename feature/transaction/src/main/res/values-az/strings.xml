@@ -19,7 +19,7 @@
     <string name="quickadd_from">Haradan</string>
     <string name="quickadd_to">Hara</string>
     <string name="quickadd_label_account">%1$s?</string>
-    <string name="quickadd_they">Onlar</string>
+    <string name="quickadd_they_owe_you_amount">Onlar sizə %1$s borcludur.</string>
     <string name="quickadd_lent_leaves">%1$s hesabından çıxır, xərc sayılmır.</string>
     <string name="quickadd_who_owes_you_amount">%1$s sizə %2$s borcludur.</string>
     <string name="quickadd_borrowed_comes_into">%1$s hesabına daxil olur, gəlir sayılmır.</string>
@@ -27,7 +27,11 @@
     <string name="quickadd_bill_leaves">Bütün məbləğ %1$s hesabından çıxır. Sizin payınız xərcdir, onların qaytardığı isə gəlir sayılmır.</string>
     <string name="quickadd_share_not_whole">Payınız bütün məbləğ ola bilməz. Bunu xərc kimi əlavə edin.</string>
     <string name="quickadd_bill_leaves_later">Bütün məbləğ %1$s hesabından çıxır. Qaytarılmayan hissəni sonra öz payınız kimi qeyd edə bilərsiniz.</string>
-    <string name="quickadd_share_spending_now">%1$s indi xərc sayılır, onlar isə sizə %2$s borcludur.</string>
+    <string name="quickadd_bill_add_who">Bütün məbləğ %1$s hesabından çıxır. Daha kimlər üçün olduğunu bir-bir əlavə edin.</string>
+    <plurals name="quickadd_share_and_who_owes">
+        <item quantity="one">%1$s sizin xərcinizdir, %2$s sizə %3$s borcludur.</item>
+        <item quantity="other">%1$s sizin xərcinizdir, %2$s sizə %3$s borcludur.</item>
+    </plurals>
     <string name="quickadd_more_than_left">Bu, qalan %1$s məbləğindən çoxdur.</string>
     <string name="quickadd_left_to_pay_oldest">Ödənilməli qalıb: %1$s. Əvvəlcə ən köhnəsi bağlanır.</string>
     <string name="quickadd_left_to_come_back">Qaytarılmalı qalıb: %1$s, %2$s hesabına. Gəlir sayılmır.</string>
@@ -38,6 +42,7 @@
     <string name="quickadd_one_go">Birdəfəlik</string>
     <string name="quickadd_your_share">Sizin payınız</string>
     <string name="quickadd_not_yet">Hələ yox</string>
+    <string name="quickadd_split_evenly">Bərabər böl</string>
     <string name="quickadd_split_by">%1$d nəfərə böl: %2$s</string>
     <string name="quickadd_delete_transaction_q">Bu əməliyyat silinsin?</string>
     <string name="quickadd_delete_transaction_text">Tarixçədən və balanslardan silinəcək. Bunu geri qaytarmaq olmayacaq.</string>
@@ -65,11 +70,11 @@
     <string name="quickadd_note">Qeyd</string>
     <string name="quickadd_add_quoted">«%1$s» əlavə et</string>
     <string name="quickadd_shop_or_service">Mağaza və ya xidmət</string>
-    <string name="quickadd_names_like">Məsələn Leyla və Murad</string>
     <string name="quickadd_name">Ad</string>
     <string name="quickadd_add_a_note">Qeyd əlavə edin</string>
     <string name="quickadd_clear">Təmizlə</string>
     <string name="quickadd_save">Yadda saxla</string>
+    <string name="quickadd_done">Hazırdır</string>
     <string name="quickadd_tap_to_check_or_add">Əvvəlcə yoxlamaq üçün birinə toxunun, olduğu kimi əlavə edin və ya keçmək üçün sola sürüşdürün.</string>
     <string name="quickadd_skip">Keç</string>
     <string name="quickadd_skipped">%1$s keçildi</string>
@@ -112,4 +117,10 @@
     <string name="quickadd_add_a_sub_category">Alt kateqoriya əlavə et</string>
     <string name="quickadd_sub_category_name">Alt kateqoriyanın adı</string>
     <string name="quickadd_add_sub_to">«%1$s» – %2$s kateqoriyasına əlavə et</string>
+    <string name="quickadd_cancelled_at">Ləğv edilib · %1$s</string>
+    <string name="quickadd_already_added">Artıq əlavə edilib</string>
+    <string name="quickadd_added_as_debt">Borc kimi əlavə edilib</string>
+    <string name="quickadd_keep_it">Qalsın</string>
+    <string name="quickadd_kept">%1$s qaldı</string>
+    <string name="quickadd_deleted_back_up">%1$s silindi. %2$s hesabına %3$s qayıtdı</string>
 </resources>

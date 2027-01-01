@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,14 +36,15 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -67,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eminallahverdi.balance.core.common.DateLabels
 import com.eminallahverdi.balance.core.common.MoneyFormat
+import com.eminallahverdi.balance.core.common.joinNames
 import com.eminallahverdi.balance.core.designsystem.component.BtChip
 import com.eminallahverdi.balance.core.designsystem.component.BtDatePickerDialog
 import com.eminallahverdi.balance.core.designsystem.component.BtTextField
@@ -75,9 +78,11 @@ import com.eminallahverdi.balance.core.designsystem.component.CategoryTile
 import com.eminallahverdi.balance.core.designsystem.component.ChoiceSheet
 import com.eminallahverdi.balance.core.designsystem.component.DebtKindStyle
 import com.eminallahverdi.balance.core.designsystem.component.DiscardDialog
+import com.eminallahverdi.balance.core.designsystem.component.NamesBar
 import com.eminallahverdi.balance.core.designsystem.component.OptionRow
 import com.eminallahverdi.balance.core.designsystem.component.Overline
 import com.eminallahverdi.balance.core.designsystem.component.PersonDot
+import com.eminallahverdi.balance.core.designsystem.component.PickedNameChip
 import com.eminallahverdi.balance.core.designsystem.component.PrimaryButton
 import com.eminallahverdi.balance.core.designsystem.component.initialOf
 import com.eminallahverdi.balance.core.designsystem.component.rememberEditorSheetState
@@ -176,7 +181,7 @@ internal fun typedAmount(text: String, key: Char): String = when {
 internal fun toggledName(who: String, name: String): String {
     val names = namesIn(who)
     val next = if (names.any { it.caseKey() == name.caseKey() }) names.filterNot { it.caseKey() == name.caseKey() } else names + name
-    return next.joinToString(", ")
+    return joinNames(next)
 }
 
 /**
@@ -308,15 +313,15 @@ private fun Chip(text: String, selected: Boolean, icon: ImageVector? = null, onC
 
 /** The pencil at the end of a row of chips, for typing one that isn't there. */
 @Composable
-private fun PencilChip(description: String, selected: Boolean, onClick: () -> Unit) {
+private fun PencilChip(description: String, selected: Boolean, icon: ImageVector = Icons.Rounded.Edit, onClick: () -> Unit) {
     val c = BtTheme.colors
     Box(
         Modifier.size(36.dp).clip(BtShapes.full).background(if (selected) c.accentFill.copy(alpha = 0.16f) else c.bgSurfaceRaised).clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Rounded.Edit, description, tint = if (selected) c.accentText else c.textSecondary, modifier = Modifier.size(18.dp)) }
+    ) { Icon(icon, description, tint = if (selected) c.accentText else c.textSecondary, modifier = Modifier.size(18.dp)) }
 }
 
-/** Names used before, one to pick or several on a bill, and the pencil for a new one. */
+/** Names used before, one to pick, or on a bill several, each with a × once they're in; and the last chip for a new one. */
 @Composable
 private fun NameChips(state: LoansUiState, who: String, many: Boolean, typing: Boolean, onPick: (String) -> Unit, onType: () -> Unit) {
     val picked = namesIn(who)
@@ -327,9 +332,9 @@ private fun NameChips(state: LoansUiState, who: String, many: Boolean, typing: B
     val shown = typedNew + state.knownNames.take((NAME_CHIPS - typedNew.size).coerceAtLeast(0))
     shown.forEach { name ->
         val on = if (many) name.caseKey() in keys else who.trim().caseKey() == name.caseKey()
-        Chip(name, on) { onPick(name) }
+        if (many && on) PickedNameChip(name) { onPick(name) } else Chip(name, on) { onPick(name) }
     }
-    PencilChip(stringResource(R.string.loans_type_a_name), typing, onType)
+    PencilChip(stringResource(R.string.loans_type_a_name), typing, if (many) Icons.Rounded.PersonAdd else Icons.Rounded.Edit, onType)
 }
 
 private const val NAME_CHIPS = 8
@@ -358,7 +363,7 @@ private fun PartsChips(text: String, typing: Boolean, onPick: (String) -> Unit, 
     Chip(stringResource(R.string.loans_once), text.isBlank() || text == "1") { onPick("") }
     PARTS.forEach { n -> Chip(n.toString(), text == n.toString()) { onPick(n.toString()) } }
     if (text.isNotBlank() && text != "1" && text.toIntOrNull() !in PARTS) Chip(text, true) { onType() }
-    PencilChip(stringResource(R.string.loans_type_a_number), typing, onType)
+    PencilChip(stringResource(R.string.loans_type_a_number), typing, onClick = onType)
 }
 
 private val PARTS = listOf(2, 3, 6, 12)
@@ -487,7 +492,7 @@ internal fun DebtPage(draft: DebtDraft, state: LoansUiState, vm: LoansViewModel)
                 else -> TypingBar(draft.note, stringResource(R.string.loans_note_like_friday_lunch), SentenceKeyboard, { vm.updateDebt { copy(note = it) } }) { typing = null }
             }
         },
-        action = stringResource(R.string.loans_save),
+        action = stringResource(R.string.loans_add),
         canSave = draft.canSave,
         onSave = vm::saveDebt,
     ) {
@@ -572,17 +577,17 @@ internal fun BillPage(draft: BillDraft, state: LoansUiState, vm: LoansViewModel)
             }
         },
         amountText = draft.totalText,
-        caption = { BillCaption(draft) },
+        caption = { BillCaption(draft, state.activeAccounts.firstOrNull { it.id == draft.accountId }?.name.orEmpty()) },
         typing = typing,
         typingBar = {
             when (typing) {
-                DebtTyping.NAME -> TypingBar(draft.who, stringResource(R.string.loans_names_hint), WordsKeyboard, { vm.updateBill { copy(who = it) } }) { typing = null }
+                DebtTyping.NAME -> NamesBar(draft.others, state.knownNames, vm::addToBill, { vm.updateBill { copy(nameTyped = it) } }) { typing = null }
                 DebtTyping.SHARE -> TypingBar(draft.mineText, "${MoneyFormat.SYMBOL}0.00", DecimalKeyboard, { vm.updateBill { copy(mineText = it) } }) { typing = null }
                 DebtTyping.MERCHANT -> TypingBar(draft.merchant, stringResource(R.string.loans_where_like_araz), WordsKeyboard, { vm.updateBill { copy(merchant = it) } }) { typing = null }
                 else -> TypingBar(draft.note, stringResource(R.string.loans_note_like_friday_lunch), SentenceKeyboard, { vm.updateBill { copy(note = it) } }) { typing = null }
             }
         },
-        action = stringResource(R.string.loans_save),
+        action = stringResource(R.string.loans_add),
         canSave = draft.canSave,
         onSave = vm::saveBill,
     ) {
@@ -590,11 +595,15 @@ internal fun BillPage(draft: BillDraft, state: LoansUiState, vm: LoansViewModel)
             NameChips(state, draft.who, many = true, typing = typing == DebtTyping.NAME, onPick = { name -> vm.updateBill { copy(who = toggledName(who, name)) } }) { typing = DebtTyping.NAME }
         }
         Field(stringResource(R.string.loans_my_share)) {
-            val mine = draft.mine
-            if (even != null) Chip(stringResource(R.string.loans_even_amount, MoneyFormat.format(even)), mine == even && draft.mineText.isNotBlank()) { vm.updateBill { copy(mineText = even.toFieldText()) } }
-            Chip(stringResource(R.string.loans_later), draft.mineText.isBlank()) { vm.updateBill { copy(mineText = "") } }
-            val other = draft.mineText.isNotBlank() && mine != even
-            Chip(if (other) mine?.let { stringResource(R.string.loans_other_named, MoneyFormat.format(it)) } ?: draft.mineText else stringResource(R.string.loans_other_amount), other || typing == DebtTyping.SHARE) { typing = DebtTyping.SHARE }
+            // Even comes first and follows the amount and everyone added, so the split never has to be picked again.
+            Chip(even?.let { stringResource(R.string.loans_even_amount, MoneyFormat.format(it)) } ?: stringResource(R.string.loans_even), draft.share == BillShare.EVEN) { vm.updateBill { copy(share = BillShare.EVEN) } }
+            Chip(stringResource(R.string.loans_later), draft.share == BillShare.LATER) { vm.updateBill { copy(share = BillShare.LATER) } }
+            val other = draft.share == BillShare.OTHER
+            val named = draft.mineText.takeIf { other && it.isNotBlank() }?.let { text -> draft.mine?.let { stringResource(R.string.loans_other_named, MoneyFormat.format(it)) } ?: text }
+            Chip(named ?: stringResource(R.string.loans_other_amount), other) {
+                vm.updateBill { copy(share = BillShare.OTHER) }
+                typing = DebtTyping.SHARE
+            }
         }
         Column(Modifier.padding(start = 16.dp, top = 14.dp)) {
             Overline(stringResource(R.string.loans_category), Modifier.padding(bottom = 8.dp))
@@ -624,7 +633,7 @@ internal fun BillPage(draft: BillDraft, state: LoansUiState, vm: LoansViewModel)
 
 /** What saving will do with the money, in plain words, so the split is never a surprise. */
 @Composable
-private fun BillCaption(draft: BillDraft) {
+private fun BillCaption(draft: BillDraft, account: String) {
     val mine = draft.mine
     val owed = draft.owed
     val total = draft.total
@@ -634,7 +643,8 @@ private fun BillCaption(draft: BillDraft) {
             total == null -> stringResource(R.string.loans_bill_explained)
             mine == null -> stringResource(R.string.loans_not_an_amount)
             owed == null -> stringResource(R.string.loans_share_not_whole)
-            !mine.isZero -> stringResource(R.string.loans_share_spending_now, MoneyFormat.format(mine), MoneyFormat.format(owed))
+            draft.share == BillShare.EVEN && draft.others.isEmpty() -> stringResource(R.string.loans_bill_add_who, account)
+            !mine.isZero && draft.others.isNotEmpty() -> pluralStringResource(R.plurals.loans_share_and_who_owes, draft.others.size, MoneyFormat.format(mine), joinNames(draft.others), MoneyFormat.format(owed))
             else -> stringResource(R.string.loans_share_leave_empty)
         },
         warn = warn,

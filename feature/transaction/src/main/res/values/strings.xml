@@ -19,7 +19,7 @@
     <string name="quickadd_from">From</string>
     <string name="quickadd_to">To</string>
     <string name="quickadd_label_account">%1$s account</string>
-    <string name="quickadd_they">They</string>
+    <string name="quickadd_they_owe_you_amount">They owe you %1$s.</string>
     <string name="quickadd_lent_leaves">Leaves %1$s, and isn\'t spending.</string>
     <string name="quickadd_who_owes_you_amount">%1$s owes you %2$s.</string>
     <string name="quickadd_borrowed_comes_into">Comes into %1$s, and isn\'t income.</string>
@@ -27,7 +27,11 @@
     <string name="quickadd_bill_leaves">The whole bill leaves %1$s. Your share is spending, and what they send back isn\'t income.</string>
     <string name="quickadd_share_not_whole">Your share can\'t be the whole bill. Add it as an expense instead.</string>
     <string name="quickadd_bill_leaves_later">The whole bill leaves %1$s. Whatever isn\'t paid back can be marked as yours later.</string>
-    <string name="quickadd_share_spending_now">%1$s is spending now, and they owe you %2$s.</string>
+    <string name="quickadd_bill_add_who">The whole bill leaves %1$s. Add who else it was for, one at a time.</string>
+    <plurals name="quickadd_share_and_who_owes">
+        <item quantity="one">%1$s is your spending; %2$s owes you %3$s.</item>
+        <item quantity="other">%1$s is your spending; %2$s owe you %3$s.</item>
+    </plurals>
     <string name="quickadd_more_than_left">That\'s more than the %1$s left.</string>
     <string name="quickadd_left_to_pay_oldest">%1$s left to pay. The oldest is settled first.</string>
     <string name="quickadd_left_to_come_back">%1$s left to come back, into %2$s. It isn\'t income.</string>
@@ -38,6 +42,7 @@
     <string name="quickadd_one_go">One go</string>
     <string name="quickadd_your_share">Your share</string>
     <string name="quickadd_not_yet">Not yet</string>
+    <string name="quickadd_split_evenly">Split evenly</string>
     <string name="quickadd_split_by">Split by %1$d: %2$s</string>
     <string name="quickadd_delete_transaction_q">Delete this transaction?</string>
     <string name="quickadd_delete_transaction_text">It\'s removed from your history and balances. This can\'t be undone.</string>
@@ -65,11 +70,11 @@
     <string name="quickadd_note">Note</string>
     <string name="quickadd_add_quoted">Add “%1$s”</string>
     <string name="quickadd_shop_or_service">Shop or service</string>
-    <string name="quickadd_names_like">Like Leyla and Murad</string>
     <string name="quickadd_name">Name</string>
     <string name="quickadd_add_a_note">Add a note</string>
     <string name="quickadd_clear">Clear</string>
     <string name="quickadd_save">Save</string>
+    <string name="quickadd_done">Done</string>
     <string name="quickadd_tap_to_check_or_add">Tap one to check it first, Add it as it is, or swipe it left to skip it.</string>
     <string name="quickadd_skip">Skip</string>
     <string name="quickadd_skipped">Skipped %1$s</string>
@@ -112,4 +117,10 @@
     <string name="quickadd_add_a_sub_category">Add a sub-category</string>
     <string name="quickadd_sub_category_name">Sub-category name</string>
     <string name="quickadd_add_sub_to">Add “%1$s” to %2$s</string>
+    <string name="quickadd_cancelled_at">Cancelled · %1$s</string>
+    <string name="quickadd_already_added">Already added</string>
+    <string name="quickadd_added_as_debt">Added as a debt</string>
+    <string name="quickadd_keep_it">Keep it</string>
+    <string name="quickadd_kept">%1$s kept</string>
+    <string name="quickadd_deleted_back_up">%1$s deleted. %2$s is back up by %3$s</string>
 </resources>

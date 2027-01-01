@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eminallahverdi.balance.core.common.MoneyFormat
+import com.eminallahverdi.balance.core.common.joinNames
 import com.eminallahverdi.balance.core.data.CatalogRepository
 import com.eminallahverdi.balance.core.data.DebtPayment
 import com.eminallahverdi.balance.core.data.DebtRepository
@@ -18,6 +19,7 @@ import com.eminallahverdi.balance.core.model.DateRange
 import com.eminallahverdi.balance.core.model.Debt
 import com.eminallahverdi.balance.core.model.DebtBalance
 import com.eminallahverdi.balance.core.model.DebtDirection
+import com.eminallahverdi.balance.core.model.LoanSchedule
 import com.eminallahverdi.balance.core.model.LoanTerms
 import com.eminallahverdi.balance.core.model.Money
 import com.eminallahverdi.balance.core.model.Person
@@ -26,28 +28,28 @@ import com.eminallahverdi.balance.core.model.RecurringPayment
 import com.eminallahverdi.balance.core.model.TransactionDetails
 import com.eminallahverdi.balance.core.model.TransactionKind
 import com.eminallahverdi.balance.core.model.annuityPayment
-import com.eminallahverdi.balance.core.model.impliedLastPayment
 import com.eminallahverdi.balance.core.model.caseKey
 import com.eminallahverdi.balance.core.model.evenShare
 import com.eminallahverdi.balance.core.model.formatRate
+import com.eminallahverdi.balance.core.model.impliedLastPayment
+import com.eminallahverdi.balance.core.model.loanSchedule
 import com.eminallahverdi.balance.core.model.monthlyFor
 import com.eminallahverdi.balance.core.model.namesIn
 import com.eminallahverdi.balance.core.model.parseRate
 import com.eminallahverdi.balance.core.model.sum
+import com.eminallahverdi.balance.core.model.withNames
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import com.eminallahverdi.balance.core.model.LoanSchedule
-import com.eminallahverdi.balance.core.model.loanSchedule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -231,11 +233,15 @@ data class DebtDraft(
 
 /**
  * A bill paid for others too, like lunch for the table. The whole of it leaves the account: the user's share is spending,
- * and the rest is owed back by [who]. The share can stay empty and be marked later, from whatever isn't paid back.
+ * and the rest is owed back by [who]. The share can be left for later and marked then, from whatever isn't paid back.
  */
 data class BillDraft(
     val totalText: String = "",
     val who: String = "",
+    /** The next name, while it's being typed. */
+    val nameTyped: String = "",
+    val share: BillShare = BillShare.EVEN,
+    /** The user's share when it's [BillShare.OTHER]. */
     val mineText: String = "",
     val merchant: String = "",
     val note: String = "",
@@ -246,8 +252,15 @@ data class BillDraft(
     val date: LocalDate,
 ) {
     val total: Money? get() = positiveAmount(totalText)
-    val mine: Money? get() = if (mineText.isBlank()) Money.ZERO else Money.parse(mineText)?.takeIf { !it.isNegative }
     val others: List<String> get() = namesIn(who)
+
+    /** The user's share. An even one follows the amount and who's in, and is nothing until there's both. */
+    val mine: Money?
+        get() = when {
+            share == BillShare.EVEN -> evenSplit ?: Money.ZERO
+            share == BillShare.LATER || mineText.isBlank() -> Money.ZERO
+            else -> Money.parse(mineText)?.takeIf { !it.isNegative }
+        }
 
     /** What the others owe, once the share is taken off. Nothing to owe means there's no one to wait for. */
     val owed: Money? get() = total?.let { t -> mine?.let { m -> (t - m).takeIf { it.minor > 0 } } }
@@ -270,6 +283,9 @@ data class BillDraft(
         )
     }
 }
+
+/** The user's own part of a bill: an even one, left for later, or an amount they type. */
+enum class BillShare { EVEN, LATER, OTHER }
 
 /** Paying one debt can be for part of it. Paying several settles each in full, as its own entry. */
 data class PayDraft(
@@ -511,8 +527,11 @@ class LoansViewModel @Inject constructor(
         copy(subCategoryId = next, personId = category.defaultPersonId.takeIf { next != null } ?: personId)
     }
 
-    /** Adds a name someone was owed by before to who's in on this one. */
-    fun addToBill(name: String) = updateBill { copy(who = if (who.isBlank()) name else "${who.trim().trimEnd(',')}, $name") }
+    /** One more name on the bill, or several typed at once. */
+    fun addToBill(names: List<String>) {
+        val known = state.value.knownNames
+        updateBill { copy(who = joinNames(withNames(others, names, known))) }
+    }
 
     fun saveBill() {
         val draft = (sheet.value as? LoansSheet.NewBill)?.draft ?: return

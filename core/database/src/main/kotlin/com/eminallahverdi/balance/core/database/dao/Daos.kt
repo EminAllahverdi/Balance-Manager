@@ -1,6 +1,8 @@
 package com.eminallahverdi.balance.core.database.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -129,6 +131,8 @@ interface TransactionDao {
 
     @Query("SELECT * FROM txn WHERE id = :id") suspend fun get(id: Long): TransactionEntity?
 
+    @Query("SELECT * FROM txn WHERE external_id = :externalId") suspend fun byExternalId(externalId: String): TransactionEntity?
+
     @Query("SELECT * FROM txn WHERE category_id = :categoryId AND kind = 'EXPENSE' ORDER BY date DESC, created_at DESC LIMIT 1")
     suspend fun lastForCategory(categoryId: Long): TransactionEntity?
 
@@ -219,16 +223,37 @@ interface RecurringPaymentDao {
     @Query("UPDATE recurring_payment SET category_id = :to WHERE category_id = :from") suspend fun moveCategory(from: Long, to: Long)
 }
 
+/** A payment that was added and then cancelled by the bank, and the entry it became, if it's still there and isn't a debt. */
+data class CancelledPayment(@Embedded val payment: PendingEntryEntity, @ColumnInfo(name = "txn_id") val transactionId: Long?)
+
+/** Waiting for the user. A cancellation only waits while what it's about is still there: once that's deleted, nothing is left to ask. */
+private const val WAITS = """
+    (pending_entry.status = 'WAITING' AND (pending_entry.cancels IS NULL OR pending_entry.cancels = 0 OR EXISTS(
+        SELECT 1 FROM pending_entry paid WHERE paid.id = pending_entry.cancels
+            AND (paid.saved_as_debt OR EXISTS(SELECT 1 FROM txn WHERE txn.external_id = paid.external_id)))))
+"""
+
 @Dao
 interface PendingEntryDao {
     /** Everything waiting, plus what was finished as added since [since]. */
-    @Query("SELECT * FROM pending_entry WHERE status = 'WAITING' OR (status = 'ADDED' AND posted_at >= :since) ORDER BY status = 'WAITING' DESC, posted_at DESC")
+    @Query("SELECT * FROM pending_entry WHERE $WAITS OR (status = 'ADDED' AND posted_at >= :since) ORDER BY status = 'WAITING' DESC, posted_at DESC")
     fun observe(since: Long): Flow<List<PendingEntryEntity>>
 
-    @Query("SELECT COUNT(*) FROM pending_entry WHERE status = 'WAITING'")
+    @Query("SELECT COUNT(*) FROM pending_entry WHERE $WAITS")
     fun observeWaitingCount(): Flow<Int>
 
+    /** The payments that waiting cancellations are about. */
+    @Query(
+        """
+        SELECT paid.*, txn.id AS txn_id FROM pending_entry paid LEFT JOIN txn ON txn.external_id = paid.external_id
+        WHERE paid.id IN (SELECT cancels FROM pending_entry WHERE status = 'WAITING' AND cancels IS NOT NULL)
+        """,
+    )
+    fun observeCancelled(): Flow<List<CancelledPayment>>
+
     @Query("SELECT * FROM pending_entry WHERE id = :id") suspend fun get(id: Long): PendingEntryEntity?
+
+    @Query("SELECT * FROM pending_entry WHERE external_id = :externalId") suspend fun byExternalId(externalId: String): PendingEntryEntity?
 
     /** Everything from these days, whatever became of it: where a cancelled payment is looked for. */
     @Query("SELECT * FROM pending_entry WHERE posted_at BETWEEN :from AND :until") suspend fun between(from: Long, until: Long): List<PendingEntryEntity>
@@ -240,7 +265,22 @@ interface PendingEntryDao {
 
     @Query("UPDATE pending_entry SET person_id = :personId WHERE id = :id") suspend fun setPerson(id: Long, personId: Long)
 
-    @Query("DELETE FROM pending_entry WHERE status <> 'WAITING' AND posted_at < :before") suspend fun deleteFinishedBefore(before: Long)
+    /** A cancellation has found its payment, and neither is left to add. */
+    @Query("UPDATE pending_entry SET cancels = :paymentId, status = 'SKIPPED' WHERE id = :id") suspend fun settleCancellation(id: Long, paymentId: Long)
+
+    @Query("UPDATE pending_entry SET saved_as_debt = 1, status = 'ADDED' WHERE id = :id") suspend fun setSavedAsDebt(id: Long)
+
+    /** A payment added although it was cancelled, because its page was open when that came: now there's something to ask. */
+    @Query("UPDATE pending_entry SET status = 'WAITING' WHERE cancels = :paymentId") suspend fun askAboutCancellationOf(paymentId: Long)
+
+    /** A payment stays while a cancellation waiting for the user is about it, however old it is. */
+    @Query(
+        """
+        DELETE FROM pending_entry WHERE status <> 'WAITING' AND posted_at < :before
+            AND id NOT IN (SELECT cancels FROM pending_entry WHERE status = 'WAITING' AND cancels IS NOT NULL)
+        """,
+    )
+    suspend fun deleteFinishedBefore(before: Long)
 
     @Query("SELECT * FROM merchant_alias") fun observeAliases(): Flow<List<MerchantAliasEntity>>
 
