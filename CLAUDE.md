@@ -128,6 +128,6 @@ Built on 2027-01-01 on the home PC, from the owner's six points of that day, sti
 
 A friend who builds iOS apps is making his own iOS version from this repo, its design and its screens. `docs/ios.md` is his map: where the logic lives, what iOS does differently, and what to keep the same so the two apps stay compatible. When a change here matters to him, say so in its commit message.
 
-Next: Wear OS, very last.
+What's next is in `docs/roadmap.md`, shared by every computer and session that works on this. Read it before starting something new, put new work there, and take an item out in the commit that ships it. Wear OS comes very last.
 
 Not seen on a real device yet: the widget picker previews, which need Android 12, and the Home backup notice, which only shows with Drive working. Onboarding's notification question needs Android 13, and a restore from it needs a Google sign-in, so neither has run on the emulator.
