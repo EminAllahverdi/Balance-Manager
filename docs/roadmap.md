@@ -11,6 +11,7 @@ Work still to be done on Cibim. What has shipped is in [`whats-new.txt`](../app/
 ### Small things
 
 - Letting a grocery item be moved to another group by hand, remembered for that product. Worth deciding once the new groups have been used for a while. Design first.
+- Checking for a newer version by hand. Cibim asks GitHub once every 20 hours at most, so a release just after it looked stays unseen. A row at the end of Settings asks there and then, and says when it last looked. Drawn as a Proposal on the Settings page of the screens file on 2027-01-02, waiting for the owner.
 
 ## To see on a real phone
 
