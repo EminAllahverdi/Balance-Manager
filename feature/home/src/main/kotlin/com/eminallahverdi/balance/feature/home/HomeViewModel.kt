@@ -165,6 +165,9 @@ class HomeViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    /** As its sheet opens: asks again, so it never offers one that a newer release has replaced since. */
+    fun updateOpened() { viewModelScope.launch { updates.checkNow() } }
+
     /** Later: Home leaves this release alone until a newer one is out. */
     fun updateLater(tag: String) { viewModelScope.launch { updates.later(tag) } }
 

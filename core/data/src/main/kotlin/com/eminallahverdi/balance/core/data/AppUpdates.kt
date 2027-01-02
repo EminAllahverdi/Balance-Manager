@@ -50,10 +50,34 @@ data class AvailableUpdate(
     val hiddenOnHome: Boolean,
 )
 
+/** What asking GitHub there and then came to. */
+enum class UpdateCheck { NEWER, NEWEST, OFFLINE, NO_ANSWER }
+
+/** What GitHub said, or why there's nothing: it couldn't be reached, or what came back wasn't an answer. */
+internal sealed interface Asked<out T> {
+    data class Answer<T>(val value: T) : Asked<T>
+    data object Offline : Asked<Nothing>
+    data object NoAnswer : Asked<Nothing>
+}
+
+/** GitHub was reached and answered with something other than what was asked for, like too many questions in an hour. */
+internal class BadAnswer(code: Int) : IOException("GitHub answered $code")
+
+internal fun <T : Any> ask(read: () -> T?): Asked<T> = try {
+    read()?.let { Asked.Answer(it) } ?: Asked.NoAnswer
+} catch (_: BadAnswer) {
+    Asked.NoAnswer
+} catch (_: IOException) {
+    Asked.Offline
+} catch (_: IllegalArgumentException) {
+    // Not the JSON GitHub sends.
+    Asked.NoAnswer
+}
+
 /**
- * Whether a newer Cibim is out, and what this one brought. GitHub is asked at most once a day, when the app comes to the
- * front: no background job, and with no network nothing happens until next time. Only GitHub's public releases list is
- * read, which tells GitHub nothing but the phone's address.
+ * Whether a newer Cibim is out, and what this one brought. GitHub is asked at most once a day by itself, when the app
+ * comes to the front: no background job, and with no network nothing happens until next time. Settings can ask at any
+ * time. Only GitHub's public releases list is read, which tells GitHub nothing but the phone's address.
  */
 @Singleton
 class AppUpdates @Inject constructor(
@@ -72,7 +96,7 @@ class AppUpdates @Inject constructor(
 
     val available: Flow<AvailableUpdate?> = install.update.map { it.newerThan(installed) }
 
-    /** When GitHub was last asked, for the line under the version in Settings. */
+    /** When GitHub last answered, for Check for updates in Settings. */
     val checkedAtMillis: Flow<Long?> = install.update.map { it.checkedAtMillis }
 
     private fun UpdateRecord.newerThan(installed: InstalledVersion): AvailableUpdate? {
@@ -92,29 +116,35 @@ class AppUpdates @Inject constructor(
             val last = install.update.first().checkedAtMillis
             val now = System.currentTimeMillis()
             if (last != null && now - last in 0 until CHECK_EVERY_MS) return@launch
-            val found = withContext(io) { fetchNewest() } ?: return@launch
-            install.setUpdateChecked(now, found.tag, found.url, found.notes, found.publishedAtMillis)
+            checkNow()
         }
+    }
+
+    /**
+     * Asks GitHub now, however recently it was asked, and keeps what it says. It counts as the day's check; one that
+     * doesn't get through leaves what was known, and when, as it was.
+     */
+    suspend fun checkNow(): UpdateCheck = when (val asked = withContext(io) { ask(::fetchNewest) }) {
+        is Asked.Answer -> {
+            val found = asked.value
+            install.setUpdateChecked(System.currentTimeMillis(), found.tag, found.url, found.notes, found.publishedAtMillis)
+            if (available.first() != null) UpdateCheck.NEWER else UpdateCheck.NEWEST
+        }
+        Asked.Offline -> UpdateCheck.OFFLINE
+        Asked.NoAnswer -> UpdateCheck.NO_ANSWER
     }
 
     suspend fun later(tag: String) = install.setUpdateLater(tag)
 
     private data class Release(val tag: String, val url: String, val notes: String, val publishedAtMillis: Long?)
 
-    /** Cibim's newest real release, or Cibim Dev's newest dev-N; null when GitHub can't be reached or answers oddly. */
-    private fun fetchNewest(): Release? = try {
-        when (environment) {
-            AppEnvironment.PROD -> release(get("$API/releases/latest").jsonObject)
-            AppEnvironment.DEV -> get("$API/releases?per_page=20").jsonArray.asSequence()
-                .map { it.jsonObject }
-                .firstOrNull { it.string("tag_name")?.startsWith("dev-") == true }
-                ?.let(::release)
-        }
-    } catch (_: IOException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        // Not the JSON GitHub sends.
-        null
+    /** Cibim's newest real release, or Cibim Dev's newest dev-N; null when there's none in what GitHub sent. */
+    private fun fetchNewest(): Release? = when (environment) {
+        AppEnvironment.PROD -> release(get("$API/releases/latest").jsonObject)
+        AppEnvironment.DEV -> get("$API/releases?per_page=20").jsonArray.asSequence()
+            .map { it.jsonObject }
+            .firstOrNull { it.string("tag_name")?.startsWith("dev-") == true }
+            ?.let(::release)
     }
 
     private fun release(json: JsonObject): Release? {
@@ -131,8 +161,10 @@ class AppUpdates @Inject constructor(
         readTimeout = TIMEOUT_MS
         setRequestProperty("Accept", "application/vnd.github+json")
         setRequestProperty("User-Agent", "Cibim")
+        // A connection kept from the last check would wait out the timeout when the network has gone since.
+        setRequestProperty("Connection", "close")
         try {
-            if (responseCode != HttpURLConnection.HTTP_OK) throw IOException("GitHub answered $responseCode")
+            if (responseCode != HttpURLConnection.HTTP_OK) throw BadAnswer(responseCode)
             Json.parseToJsonElement(inputStream.bufferedReader().use { it.readText() })
         } finally {
             disconnect()

@@ -287,7 +287,7 @@ private fun MonthPage(
         }
         val update = state.update
         if (isCurrent && update != null) {
-            item(key = "update") { UpdateNotice(update, vm.installedVersion, onLater = { vm.updateLater(update.tag) }) }
+            item(key = "update") { UpdateNotice(update, vm.installedVersion, onOpened = vm::updateOpened, onLater = { vm.updateLater(update.tag) }) }
         }
         val backupWarning = state.backupWarning
         if (isCurrent && backupWarning != null) {
@@ -386,7 +386,7 @@ private fun ToursCard(progress: TourProgress, onOpen: () -> Unit, onHide: () -> 
 
 /** A newer Cibim, set apart by its outline: it's about the app, not the money. It opens what it brings, and Download. */
 @Composable
-private fun UpdateNotice(update: AvailableUpdate, installed: String, onLater: () -> Unit) {
+private fun UpdateNotice(update: AvailableUpdate, installed: String, onOpened: () -> Unit, onLater: () -> Unit) {
     val c = BtTheme.colors
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
@@ -396,7 +396,7 @@ private fun UpdateNotice(update: AvailableUpdate, installed: String, onLater: ()
             .clip(BtShapes.md)
             .border(1.dp, c.accentFill, BtShapes.md)
             .background(c.bgSurface)
-            .clickable(role = Role.Button) { open = true }
+            .clickable(role = Role.Button) { open = true; onOpened() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -151,7 +151,15 @@
     <string name="settings_whats_new_in">%1$s versiyasında yeniliklər</string>
     <string name="settings_update_to">Cibim %1$s versiyasına yenilə</string>
     <string name="settings_update_current">Hazırkı versiya %1$s</string>
-    <string name="settings_checked_today">bu gün yoxlanılıb</string>
-    <string name="settings_checked_on">%1$s yoxlanılıb</string>
+    <string name="settings_check_updates">Yeniləməni yoxla</string>
+    <string name="settings_last_checked">Son yoxlama: %1$s</string>
+    <string name="settings_not_checked">Hələ yoxlanılmayıb</string>
+    <string name="settings_checking">Yoxlanılır…</string>
+    <string name="settings_asking_github">GitHub-a sorğu göndərilir</string>
+    <string name="settings_newest_version">Ən yeni versiya sizdədir</string>
+    <string name="settings_checked_just_now">İndicə yoxlanılıb</string>
+    <string name="settings_check_failed">Yoxlamaq alınmadı</string>
+    <string name="settings_check_offline">İnternet yoxdur. Yenidən yoxlayın</string>
+    <string name="settings_check_no_answer">GitHub cavab vermədi. Yenidən yoxlayın</string>
     <string name="settings_tours_caption">%1$d qısa tur · %2$d baxılıb</string>
 </resources>

@@ -25,7 +25,7 @@ The microphone is used only while you add an entry by voice, after you've allowe
 
 ## Checking for a newer version
 
-Once a day at most, when you open the app, it asks GitHub, where Cibim is published, for the newest release and what it brings. Only GitHub's public list of releases is read. Nothing about you or your data is sent; GitHub sees the request come from your phone's internet address, as any website would. Download opens the new version in your browser.
+Once a day at most, when you open the app, and whenever you tap Check for updates in Settings or open the notice of a newer version, it asks GitHub, where Cibim is published, for the newest release and what it brings. Only GitHub's public list of releases is read. Nothing about you or your data is sent; GitHub sees the request come from your phone's internet address, as any website would. Download opens the new version in your browser.
 
 ## Files you choose
 

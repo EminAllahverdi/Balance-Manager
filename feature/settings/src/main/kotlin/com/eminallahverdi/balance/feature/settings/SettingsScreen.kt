@@ -191,9 +191,8 @@ private fun SettingsList(
 private fun VersionLine(onTap: () -> Unit) {
     val context = LocalContext.current
     val version = remember { context.appVersion() }
-    val checked = checkedLabel()
     Text(
-        if (checked != null) "$version · $checked" else version,
+        version,
         style = BtTheme.type.caption,
         color = BtTheme.colors.textMuted,
         textAlign = TextAlign.Center,

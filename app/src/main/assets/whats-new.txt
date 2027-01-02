@@ -4,6 +4,10 @@
 # release on GitHub, which is where the app reads them before an update. Cibim Dev shows the top release's lines.
 # Write for the person using the app, plainly, one change per line.
 
+## 1.14.0
+new | Check for a newer version yourself, at the end of Settings | Ayarların sonunda yeni versiyanı özünüz yoxlaya bilərsiniz
+better | The sheet of a newer version always shows the newest one | Yeni versiya pəncərəsi həmişə ən sonuncusunu göstərir
+
 ## 1.13.0
 new | Add a receipt from a picture of its QR code, like a screenshot in your gallery | Çeki QR kodunun şəklindən, məsələn, qalereyadakı ekran şəklindən əlavə etmək olur
 new | Groceries has two more groups, Frozen and ready food and Personal care | Ərzaq hesabatında iki yeni qrup var: Dondurulmuş və hazır yeməklər, Şəxsi qulluq

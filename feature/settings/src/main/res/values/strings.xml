@@ -151,7 +151,15 @@
     <string name="settings_whats_new_in">What\'s new in %1$s</string>
     <string name="settings_update_to">Update to Cibim %1$s</string>
     <string name="settings_update_current">Current version %1$s</string>
-    <string name="settings_checked_today">checked today</string>
-    <string name="settings_checked_on">checked %1$s</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_last_checked">Last checked %1$s</string>
+    <string name="settings_not_checked">Not checked yet</string>
+    <string name="settings_checking">Checking for updates…</string>
+    <string name="settings_asking_github">Asking GitHub</string>
+    <string name="settings_newest_version">You have the newest version</string>
+    <string name="settings_checked_just_now">Checked just now</string>
+    <string name="settings_check_failed">Couldn\'t check for updates</string>
+    <string name="settings_check_offline">No connection. Tap to try again</string>
+    <string name="settings_check_no_answer">GitHub didn\'t answer. Tap to try again</string>
     <string name="settings_tours_caption">%1$d short tours · %2$d done</string>
 </resources>
